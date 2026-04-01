@@ -869,10 +869,9 @@ static int cortex_a_internal_restore(struct target *target, bool current,
 		resume_pc |= 0x1;
 		break;
 	case ARM_STATE_JAZELLE:
-		LOG_TARGET_ERROR(target, "How do I resume into Jazelle state??");
-		return ERROR_FAIL;
-	case ARM_STATE_AARCH64:
-		LOG_TARGET_ERROR(target, "Shouldn't be in AARCH64 state");
+	default:
+		LOG_TARGET_ERROR(target, "Unsupported core state \"%s\"",
+				arm_core_state_string(arm));
 		return ERROR_FAIL;
 	}
 	LOG_TARGET_DEBUG(target, "resume pc = 0x%08" PRIx32, resume_pc);

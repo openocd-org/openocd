@@ -1038,7 +1038,7 @@ void arm_dpm_report_wfar(struct arm_dpm *dpm, uint32_t addr)
 		addr -= 4;
 		break;
 	case ARM_STATE_JAZELLE:
-	case ARM_STATE_AARCH64:
+	default:
 		/* ?? */
 		break;
 	}

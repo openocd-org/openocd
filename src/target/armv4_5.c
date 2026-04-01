@@ -434,7 +434,7 @@ const int armv4_5_core_reg_map[9][17] = {
 	}
 };
 
-static const char *arm_core_state_string(struct arm *arm)
+const char *arm_core_state_string(struct arm *arm)
 {
 	if (arm->core_state > ARRAY_SIZE(arm_state_strings)) {
 		LOG_TARGET_ERROR(arm->target, "core_state exceeds table size");

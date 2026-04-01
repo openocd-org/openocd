@@ -327,6 +327,7 @@ int arm_blank_check_memory(struct target *target,
 		uint8_t erased_value, unsigned int *checked);
 
 void arm_set_cpsr(struct arm *arm, uint32_t cpsr);
+const char *arm_core_state_string(struct arm *arm);
 struct reg *arm_reg_current(struct arm *arm, unsigned int regnum);
 struct reg *armv8_reg_current(struct arm *arm, unsigned int regnum);
 
