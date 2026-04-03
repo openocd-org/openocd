@@ -892,7 +892,7 @@ static int cortex_a_halt(struct target *target)
 }
 
 static int cortex_a_internal_restore(struct target *target, bool current,
-	target_addr_t *address, bool handle_breakpoints, bool debug_execution)
+	target_addr_t address, bool handle_breakpoints, bool debug_execution)
 {
 	struct armv7a_common *armv7a = target_to_armv7a(target);
 	struct arm *arm = &armv7a->arm;
@@ -924,11 +924,10 @@ static int cortex_a_internal_restore(struct target *target, bool current,
 #endif
 
 	/* current = true: continue on current pc, otherwise continue at <address> */
-	resume_pc = buf_get_u32(arm->pc->value, 0, 32);
-	if (!current)
-		resume_pc = *address;
+	if (current)
+		resume_pc = buf_get_u32(arm->pc->value, 0, 32);
 	else
-		*address = resume_pc;
+		resume_pc = address;
 
 	/* Make sure that the Armv7 gdb thumb fixups does not
 	 * kill the return address
@@ -1049,14 +1048,13 @@ static int cortex_a_restore_smp(struct target *target, bool handle_breakpoints)
 {
 	int retval = ERROR_OK;
 	struct target_list *head;
-	target_addr_t address;
 
 	foreach_smp_target(head, target->smp_targets) {
 		struct target *curr = head->target;
 		if ((curr != target) && (curr->state != TARGET_RUNNING)
 			&& target_was_examined(curr)) {
 			/*  resume current address , not in step mode */
-			int retval2 = cortex_a_internal_restore(curr, true, &address,
+			int retval2 = cortex_a_internal_restore(curr, true, 0,
 					handle_breakpoints, false);
 
 			if (retval2 == ERROR_OK)
@@ -1085,7 +1083,12 @@ static int cortex_a_resume(struct target *target, bool current,
 		target_call_event_callbacks(target, TARGET_EVENT_RESUMED);
 		return 0;
 	}
-	cortex_a_internal_restore(target, current, &address, handle_breakpoints,
+
+	struct armv7a_common *armv7a = target_to_armv7a(target);
+	struct arm *arm = &armv7a->arm;
+	target_addr_t resume_pc = current ? buf_get_u32(arm->pc->value, 0, 32) : address;
+
+	cortex_a_internal_restore(target, current, address, handle_breakpoints,
 		debug_execution);
 	if (target->smp) {
 		target->gdb_service->core[0] = -1;
@@ -1098,11 +1101,11 @@ static int cortex_a_resume(struct target *target, bool current,
 	if (!debug_execution) {
 		target->state = TARGET_RUNNING;
 		target_call_event_callbacks(target, TARGET_EVENT_RESUMED);
-		LOG_TARGET_DEBUG(target, "target resumed at " TARGET_ADDR_FMT, address);
+		LOG_TARGET_DEBUG(target, "target resumed at " TARGET_ADDR_FMT, resume_pc);
 	} else {
 		target->state = TARGET_DEBUG_RUNNING;
 		target_call_event_callbacks(target, TARGET_EVENT_DEBUG_RESUMED);
-		LOG_TARGET_DEBUG(target, "target debug resumed at " TARGET_ADDR_FMT, address);
+		LOG_TARGET_DEBUG(target, "target debug resumed at " TARGET_ADDR_FMT, resume_pc);
 	}
 
 	return ERROR_OK;
