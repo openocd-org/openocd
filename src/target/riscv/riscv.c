@@ -2712,14 +2712,29 @@ derive_debug_reason_without_hitbit(const struct target *target, riscv_reg_t dpc)
 /**
  * Set OpenOCD's generic debug reason from the RISC-V halt reason.
  */
-static int set_debug_reason(struct target *target, enum riscv_halt_reason halt_reason)
+static int set_debug_reason(struct target *target,
+		enum riscv_halt_reason halt_reason,
+		enum semihosting_result *semihosting_res)
 {
 	RISCV_INFO(r);
+	int retval = ERROR_OK;
 	r->trigger_hit = -1;
 	r->need_single_step = false;
+	riscv_reg_t dpc;
 	switch (halt_reason) {
 	case RISCV_HALT_EBREAK:
 		target->debug_reason = DBG_REASON_BREAKPOINT;
+		if (riscv_reg_get(target, &dpc, GDB_REGNO_DPC) != ERROR_OK)
+			return ERROR_FAIL;
+
+		struct breakpoint *breakpoint = breakpoint_find(target, dpc);
+		if (!breakpoint || breakpoint->type != BKPT_SOFT) {
+			*semihosting_res = riscv_semihosting(target, &retval);
+			if (*semihosting_res == SEMIHOSTING_NONE)
+				// TODO: Investigate whether a more appropriate DBG_REASON exists for ebreak.
+				LOG_TARGET_DEBUG(target, "Halted due to an ebreak instruction, "
+					"but the debug reason is not a breakpoint");
+		}
 		break;
 	case RISCV_HALT_TRIGGER:
 		target->debug_reason = DBG_REASON_UNDEFINED;
@@ -2758,7 +2773,6 @@ static int set_debug_reason(struct target *target, enum riscv_halt_reason halt_r
 		} else {
 			LOG_TARGET_DEBUG(target,
 				"No trigger hit found, deriving debug reason without it.");
-			riscv_reg_t dpc;
 			if (riscv_reg_get(target, &dpc, GDB_REGNO_DPC) != ERROR_OK)
 				return ERROR_FAIL;
 			/* Here we don't have the hit bit set (likely, HW does not support it).
@@ -2789,7 +2803,7 @@ static int set_debug_reason(struct target *target, enum riscv_halt_reason halt_r
 	}
 	LOG_TARGET_DEBUG(target, "debug_reason=%d", target->debug_reason);
 
-	return ERROR_OK;
+	return retval;
 }
 
 static int halt_prep(struct target *target)
@@ -4200,28 +4214,28 @@ static int riscv_poll_hart(struct target *target, enum riscv_next_action *next_a
 			LOG_TARGET_DEBUG(target, "  triggered a halt; previous_target_state=%d",
 				previous_target_state);
 			target->state = TARGET_HALTED;
+			enum semihosting_result semihosting_res = SEMIHOSTING_NONE;
 			enum riscv_halt_reason halt_reason = riscv_halt_reason(target);
-			if (set_debug_reason(target, halt_reason) != ERROR_OK)
-				return ERROR_FAIL;
+			int retval = set_debug_reason(target, halt_reason, &semihosting_res);
+			if (retval != ERROR_OK)
+				return retval;
 
-			if (halt_reason == RISCV_HALT_EBREAK) {
-				int retval;
-				/* Detect if this EBREAK is a semihosting request. If so, handle it. */
-				switch (riscv_semihosting(target, &retval)) {
-				case SEMIHOSTING_NONE:
-					break;
-				case SEMIHOSTING_WAITING:
-					/* This hart should remain halted. */
-					*next_action = RPH_REMAIN_HALTED;
-					break;
-				case SEMIHOSTING_HANDLED:
-					/* This hart should be resumed, along with any other
-					* harts that halted due to haltgroups. */
-					*next_action = RPH_RESUME;
-					return ERROR_OK;
-				case SEMIHOSTING_ERROR:
-					return retval;
-				}
+			switch (semihosting_res) {
+			case SEMIHOSTING_NONE:
+				/* Not halted for a semihosting call; fall through to
+				 * normal halted handling below. */
+				break;
+			case SEMIHOSTING_WAITING:
+				/* This hart should remain halted. */
+				*next_action = RPH_REMAIN_HALTED;
+				break;
+			case SEMIHOSTING_HANDLED:
+				/* This hart should be resumed, along with any other
+				* harts that halted due to haltgroups. */
+				*next_action = RPH_RESUME;
+				return ERROR_OK;
+			case SEMIHOSTING_ERROR:
+				return retval;
 			}
 
 			if (r->handle_became_halted &&
