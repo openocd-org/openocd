@@ -2825,47 +2825,17 @@ static int halt_prep(struct target *target)
 	return ERROR_OK;
 }
 
-static int riscv_halt_go_all_harts(struct target *target)
-{
-	RISCV_INFO(r);
-
-	enum riscv_hart_state state;
-	if (riscv_get_hart_state(target, &state) != ERROR_OK)
-		return ERROR_FAIL;
-	if (state == RISCV_STATE_HALTED) {
-		LOG_TARGET_DEBUG(target, "Hart is already halted.");
-		if (target->state != TARGET_HALTED) {
-			target->state = TARGET_HALTED;
-			enum riscv_halt_reason halt_reason = riscv_halt_reason(target);
-			if (set_debug_reason(target, halt_reason) != ERROR_OK)
-				return ERROR_FAIL;
-		}
-	} else {
-		// Safety check:
-		if (riscv_reg_cache_any_dirty(target, LOG_LVL_ERROR))
-			LOG_TARGET_INFO(target, "BUG: Registers should not be dirty while "
-					"the target is not halted!");
-
-		riscv_reg_cache_invalidate_all(target);
-
-		if (r->halt_go(target) != ERROR_OK)
-			return ERROR_FAIL;
-	}
-
-	return ERROR_OK;
-}
-
 static int halt_go(struct target *target)
 {
-	RISCV_INFO(r);
-	int result;
-	if (!r->get_hart_state) {
+	struct riscv_info *r = riscv_info(target);
+	int result  = ERROR_OK;
+	if (!r->halt_go) {
 		struct target_type *tt = get_target_type(target);
 		if (!tt)
 			return ERROR_FAIL;
 		result = tt->halt(target);
 	} else {
-		result = riscv_halt_go_all_harts(target);
+		result = r->halt_go(target);
 	}
 	if (target->debug_reason == DBG_REASON_NOTHALTED)
 		target->debug_reason = DBG_REASON_DBGRQ;
