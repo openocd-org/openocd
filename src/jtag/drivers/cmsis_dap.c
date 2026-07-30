@@ -98,6 +98,9 @@ static bool cmsis_dap_quirk_mode;  /* enable expensive workarounds */
 #define INFO_ID_FW_VER            0x04      /* string */
 #define INFO_ID_TD_VEND           0x05      /* string */
 #define INFO_ID_TD_NAME           0x06      /* string */
+#define INFO_ID_TB_VEND           0x07      /* string */
+#define INFO_ID_TB_NAME           0x08      /* string */
+#define INFO_ID_PRODUCT_FW_VER    0x09      /* string */
 #define INFO_ID_CAPS              0xf0      /* byte */
 #define INFO_ID_PKT_CNT           0xfe      /* byte */
 #define INFO_ID_PKT_SZ            0xff      /* short */
@@ -1204,6 +1207,61 @@ static int cmsis_dap_get_serial_info(void)
 	return ERROR_OK;
 }
 
+static int cmsis_dap_get_product_info(void)
+{
+	uint8_t *data;
+
+	int retval = cmsis_dap_cmd_dap_info(INFO_ID_VENDOR, &data);
+	if (retval != ERROR_OK)
+		return retval;
+
+	if (data[0]) /* strlen */
+		LOG_INFO("CMSIS-DAP: Vendor = %.*s", data[0], &data[1]);
+
+	retval = cmsis_dap_cmd_dap_info(INFO_ID_PRODUCT, &data);
+	if (retval != ERROR_OK)
+		return retval;
+
+	if (data[0]) /* strlen */
+		LOG_INFO("CMSIS-DAP: Product = %.*s", data[0], &data[1]);
+
+	retval = cmsis_dap_cmd_dap_info(INFO_ID_TD_VEND, &data);
+	if (retval != ERROR_OK)
+		return retval;
+
+	if (data[0]) /* strlen */
+		LOG_INFO("CMSIS-DAP: Target Device Vendor = %.*s", data[0], &data[1]);
+
+	retval = cmsis_dap_cmd_dap_info(INFO_ID_TD_NAME, &data);
+	if (retval != ERROR_OK)
+		return retval;
+
+	if (data[0]) /* strlen */
+		LOG_INFO("CMSIS-DAP: Target Device Name = %.*s", data[0], &data[1]);
+
+	/* This only exists on 2.x.x. Ignore if device returns an error. */
+	retval = cmsis_dap_cmd_dap_info(INFO_ID_TB_VEND, &data);
+	if (retval == ERROR_OK) {
+		if (data[0]) /* strlen */
+			LOG_INFO("CMSIS-DAP: Target Board Vendor = %.*s", data[0], &data[1]);
+	}
+
+	/* This only exists on 2.x.x. Ignore if device returns an error. */
+	retval = cmsis_dap_cmd_dap_info(INFO_ID_TB_NAME, &data);
+	if (retval == ERROR_OK) {
+		if (data[0]) /* strlen */
+			LOG_INFO("CMSIS-DAP: Target Board Name = %.*s", data[0], &data[1]);
+	}
+
+	/* This only exists on 2.x.x. Ignore if device returns an error. */
+	retval = cmsis_dap_cmd_dap_info(INFO_ID_PRODUCT_FW_VER, &data);
+	if (retval == ERROR_OK) {
+		if (data[0]) /* strlen */
+			LOG_INFO("CMSIS-DAP: Product FW Version = %.*s", data[0], &data[1]);
+	}
+	return ERROR_OK;
+}
+
 static int cmsis_dap_get_version_info(void)
 {
 	uint8_t *data;
@@ -1394,6 +1452,10 @@ static int cmsis_dap_init(void)
 		return retval;
 
 	retval = cmsis_dap_get_serial_info();
+	if (retval != ERROR_OK)
+		return retval;
+
+	retval = cmsis_dap_get_product_info();
 	if (retval != ERROR_OK)
 		return retval;
 
