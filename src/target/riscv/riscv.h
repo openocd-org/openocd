@@ -181,7 +181,7 @@ riscv_mem_access_is_write(const struct riscv_mem_access_args args)
  */
 struct riscv_algorithm {
 	unsigned int common_magic;
-	riscv_reg_t saved_gpr[32];
+	riscv_reg_t saved_gpr[31];
 	riscv_reg_t saved_pc;
 	riscv_reg_t saved_mstatus;
 };

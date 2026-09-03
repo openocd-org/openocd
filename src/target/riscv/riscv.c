@@ -3831,6 +3831,7 @@ static int riscv_start_algorithm(struct target *target, int num_mem_params,
 		target_addr_t exit_point, void *arch_info)
 {
 	struct riscv_algorithm *algorithm_info = arch_info;
+	int retval;
 	if (!algorithm_info || algorithm_info->common_magic != RISCV_COMMON_MAGIC) {
 		LOG_TARGET_ERROR(target, "current target isn't a RISC-V target");
 		return ERROR_TARGET_INVALID;
@@ -3845,7 +3846,7 @@ static int riscv_start_algorithm(struct target *target, int num_mem_params,
 	for (int i = 0; i < num_mem_params; i++) {
 		if (mem_params[i].direction == PARAM_OUT ||
 				mem_params[i].direction == PARAM_IN_OUT) {
-			int retval = target_write_buffer(target, mem_params[i].address, mem_params[i].size, mem_params[i].value);
+			retval = target_write_buffer(target, mem_params[i].address, mem_params[i].size, mem_params[i].value);
 			if (retval != ERROR_OK) {
 				LOG_TARGET_ERROR(target, "Couldn't write input mem param into the memory, addr=0x%" TARGET_PRIxADDR
 					" size=0x%" PRIx32, mem_params[i].address, mem_params[i].size);
@@ -3856,13 +3857,30 @@ static int riscv_start_algorithm(struct target *target, int num_mem_params,
 
 	/* Save registers */
 	struct reg *reg_pc = register_get_by_name(target->reg_cache, "pc", true);
-	if (!reg_pc || reg_pc->type->get(reg_pc) != ERROR_OK)
+	if (!reg_pc) {
+		LOG_TARGET_ERROR(target, "Couldn't find register named 'pc'");
 		return ERROR_FAIL;
+	}
+	retval = reg_pc->type->get(reg_pc);
+	if (retval != ERROR_OK)
+		return retval;
 	algorithm_info->saved_pc = buf_get_u64(reg_pc->value, 0, reg_pc->size);
 	LOG_TARGET_DEBUG(target, "saved_pc=0x%" PRIx64, algorithm_info->saved_pc);
 
+	for (enum gdb_regno regno = GDB_REGNO_ZERO + 1; regno <= GDB_REGNO_XPR31; ++regno) {
+		struct reg *r = &target->reg_cache->reg_list[regno];
+		if (!r->exist)
+			continue;
+		retval = r->type->get(r);
+		if (retval != ERROR_OK)
+			return retval;
+		riscv_reg_t reg_value = buf_get_u64(r->value, 0, r->size);
+		LOG_TARGET_DEBUG(target, "saved %s = 0x%" PRIx64, r->name, reg_value);
+		algorithm_info->saved_gpr[regno - 1] = reg_value;
+	}
+
+	/* Set the register parameters */
 	for (int i = 0; i < num_reg_params; i++) {
-		LOG_TARGET_DEBUG(target, "save %s", reg_params[i].reg_name);
 		struct reg *r = register_get_by_name(target->reg_cache, reg_params[i].reg_name, false);
 		if (!r) {
 			LOG_TARGET_ERROR(target, "Couldn't find register named '%s'", reg_params[i].reg_name);
@@ -3875,24 +3893,24 @@ static int riscv_start_algorithm(struct target *target, int num_mem_params,
 			return ERROR_FAIL;
 		}
 
-		if (r->number > GDB_REGNO_XPR31) {
+		if (r->number == GDB_REGNO_ZERO || r->number > GDB_REGNO_XPR31) {
 			LOG_TARGET_ERROR(target, "Only GPRs can be use as argument registers.");
 			return ERROR_FAIL;
 		}
 
-		if (r->type->get(r) != ERROR_OK)
-			return ERROR_FAIL;
-		algorithm_info->saved_gpr[r->number] = buf_get_u64(r->value, 0, r->size);
-
 		if (reg_params[i].direction == PARAM_OUT || reg_params[i].direction == PARAM_IN_OUT) {
-			if (r->type->set(r, reg_params[i].value) != ERROR_OK)
-				return ERROR_FAIL;
+			LOG_TARGET_DEBUG(target, "set %s = 0x%" PRIx64, reg_params[i].reg_name,
+					buf_get_u64(reg_params[i].value, 0, reg_params[i].size));
+			retval = r->type->set(r, reg_params[i].value);
+			if (retval != ERROR_OK)
+				return retval;
 		}
 	}
 
 	/* Disable Interrupts before attempting to run the algorithm. */
-	if (riscv_interrupts_disable(target, &algorithm_info->saved_mstatus) != ERROR_OK)
-		return ERROR_FAIL;
+	retval = riscv_interrupts_disable(target, &algorithm_info->saved_mstatus);
+	if (retval != ERROR_OK)
+		return retval;
 
 	/* Run algorithm */
 	LOG_TARGET_DEBUG(target, "resume at 0x%" TARGET_PRIxADDR, entry_point);
@@ -3906,6 +3924,7 @@ static int riscv_wait_algorithm(struct target *target,
 		void *arch_info)
 {
 	RISCV_INFO(info);
+	int retval;
 	struct riscv_algorithm *algorithm_info = arch_info;
 	if (!algorithm_info || algorithm_info->common_magic != RISCV_COMMON_MAGIC) {
 		LOG_TARGET_ERROR(target, "current target isn't a RISC-V target");
@@ -3943,14 +3962,19 @@ static int riscv_wait_algorithm(struct target *target,
 			return ERROR_TARGET_TIMEOUT;
 		}
 
-		int result = old_or_new_riscv_poll(target);
-		if (result != ERROR_OK)
-			return result;
+		retval = old_or_new_riscv_poll(target);
+		if (retval != ERROR_OK)
+			return retval;
 	}
 
 	struct reg *reg_pc = register_get_by_name(target->reg_cache, "pc", true);
-	if (!reg_pc || reg_pc->type->get(reg_pc) != ERROR_OK)
+	if (!reg_pc) {
+		LOG_TARGET_ERROR(target, "Couldn't find register named 'pc'");
 		return ERROR_FAIL;
+	}
+	retval = reg_pc->type->get(reg_pc);
+	if (retval != ERROR_OK)
+		return retval;
 	uint64_t final_pc = buf_get_u64(reg_pc->value, 0, reg_pc->size);
 	if (exit_point && final_pc != exit_point) {
 		LOG_TARGET_ERROR(target, "PC ended up at 0x%" PRIx64 " instead of 0x%"
@@ -3959,31 +3983,44 @@ static int riscv_wait_algorithm(struct target *target,
 	}
 
 	/* Restore Interrupts */
-	if (riscv_interrupts_restore(target, algorithm_info->saved_mstatus) != ERROR_OK)
-		return ERROR_FAIL;
+	retval = riscv_interrupts_restore(target, algorithm_info->saved_mstatus);
+	if (retval != ERROR_OK)
+		return retval;
+
+	/* Collect the results */
+	for (int i = 0; i < num_reg_params; i++) {
+		if (reg_params[i].direction != PARAM_IN &&
+				reg_params[i].direction != PARAM_IN_OUT)
+			continue;
+		struct reg *r = register_get_by_name(target->reg_cache, reg_params[i].reg_name, false);
+		if (!r) {
+			LOG_TARGET_ERROR(target, "Couldn't find register named '%s'", reg_params[i].reg_name);
+			return ERROR_FAIL;
+		}
+		retval = r->type->get(r);
+		if (retval != ERROR_OK) {
+			LOG_TARGET_ERROR(target, "get(%s) failed", r->name);
+			return retval;
+		}
+		buf_cpy(r->value, reg_params[i].value, reg_params[i].size);
+	}
 
 	/* Restore registers */
 	uint8_t buf[8] = { 0 };
 	buf_set_u64(buf, 0, info->xlen, algorithm_info->saved_pc);
-	if (reg_pc->type->set(reg_pc, buf) != ERROR_OK)
-		return ERROR_FAIL;
+	retval = reg_pc->type->set(reg_pc, buf);
+	if (retval != ERROR_OK)
+		return retval;
 
-	for (int i = 0; i < num_reg_params; i++) {
-		if (reg_params[i].direction == PARAM_IN ||
-				reg_params[i].direction == PARAM_IN_OUT) {
-			struct reg *r = register_get_by_name(target->reg_cache, reg_params[i].reg_name, false);
-			if (r->type->get(r) != ERROR_OK) {
-				LOG_TARGET_ERROR(target, "get(%s) failed", r->name);
-				return ERROR_FAIL;
-			}
-			buf_cpy(r->value, reg_params[i].value, reg_params[i].size);
-		}
-		LOG_TARGET_DEBUG(target, "restore %s", reg_params[i].reg_name);
-		struct reg *r = register_get_by_name(target->reg_cache, reg_params[i].reg_name, false);
-		buf_set_u64(buf, 0, info->xlen, algorithm_info->saved_gpr[r->number]);
-		if (r->type->set(r, buf) != ERROR_OK) {
+	for (enum gdb_regno regno = GDB_REGNO_ZERO + 1; regno <= GDB_REGNO_XPR31; ++regno) {
+		struct reg *r = &target->reg_cache->reg_list[regno];
+		if (!r->exist)
+			continue;
+		buf_set_u64(buf, 0, info->xlen, algorithm_info->saved_gpr[regno - 1]);
+		retval = r->type->set(r, buf);
+		if (retval != ERROR_OK) {
 			LOG_TARGET_ERROR(target, "set(%s) failed", r->name);
-			return ERROR_FAIL;
+			return retval;
 		}
 	}
 
@@ -3991,7 +4028,7 @@ static int riscv_wait_algorithm(struct target *target,
 	for (int i = 0; i < num_mem_params; i++) {
 		if (mem_params[i].direction == PARAM_IN ||
 				mem_params[i].direction == PARAM_IN_OUT) {
-			int retval = target_read_buffer(target, mem_params[i].address, mem_params[i].size,
+			retval = target_read_buffer(target, mem_params[i].address, mem_params[i].size,
 					mem_params[i].value);
 			if (retval != ERROR_OK) {
 				LOG_TARGET_ERROR(target, "Couldn't read output mem param from the memory, "
