@@ -31,7 +31,7 @@
  *			chunk of data at a time by using the CRC32 of the previous chunk
  *			as @p seed for the next chunk.
  */
-uint32_t crc32_le(uint32_t poly, uint32_t seed, const void *data,
+uint32_t crc32_le(uint32_t poly, uint32_t seed, const uint8_t *data,
 		size_t data_len);
 
 #endif /* OPENOCD_HELPER_CRC32_H */
