@@ -12,9 +12,16 @@
 #include "config.h"
 #endif
 
-#include "crc32.h"
+#include "helper/crc32.h"
+#include "helper/log.h"
+
 #include <stdint.h>
 #include <stddef.h>
+
+/**
+ * CRC32 polynomial commonly used for little endian CRC32
+ */
+#define CRC32_POLY_LE	0xedb88320
 
 static uint32_t crc_le_step(uint32_t poly, uint32_t crc, uint8_t data_in)
 {
@@ -29,11 +36,13 @@ static uint32_t crc_le_step(uint32_t poly, uint32_t crc, uint8_t data_in)
 	return crc;
 }
 
-uint32_t crc32_le(uint32_t poly, uint32_t seed, const uint8_t *data,
-		size_t data_len)
+int crc32_le(uint32_t seed, const uint8_t *data, size_t data_len,
+		uint32_t *crc)
 {
 	for (size_t i = 0; i < data_len; i++)
-		seed = crc_le_step(poly, seed, data[i]);
+		seed = crc_le_step(CRC32_POLY_LE, seed, data[i]);
 
-	return seed;
+	*crc = seed;
+
+	return ERROR_OK;
 }

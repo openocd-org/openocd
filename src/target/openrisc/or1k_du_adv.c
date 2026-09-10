@@ -498,12 +498,13 @@ retry_read_full:
 
 	buffer_shr(in_buffer, total_size_bytes + CRC_LEN + STATUS_BYTES, shift);
 
-	uint32_t crc_read;
+	uint32_t crc_read, crc_calc;
 	memcpy(data, in_buffer, total_size_bytes);
 	memcpy(&crc_read, &in_buffer[total_size_bytes], 4);
 
-	uint32_t crc_calc = crc32_le(CRC32_POLY_LE, 0xffffffff, data,
-			total_size_bytes);
+	retval = crc32_le(0xffffffff, data, total_size_bytes, &crc_calc);
+	if (retval != ERROR_OK)
+		goto out;
 
 	if (crc_calc != crc_read) {
 		LOG_WARNING("CRC ERROR! Computed 0x%08" PRIx32 ", read CRC 0x%08" PRIx32, crc_calc, crc_read);
@@ -629,8 +630,10 @@ retry_full_write:
 	field[0].out_value = &value;
 	field[0].in_value = NULL;
 
-	uint32_t crc_calc = crc32_le(CRC32_POLY_LE, 0xffffffff, data,
-			count * size);
+	uint32_t crc_calc;
+	retval = crc32_le(0xffffffff, data, count * size, &crc_calc);
+	if (retval != ERROR_OK)
+		return retval;
 
 	field[1].num_bits = count * size * 8;
 	field[1].out_value = data;

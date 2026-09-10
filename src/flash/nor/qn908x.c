@@ -844,8 +844,10 @@ static int qn908x_probe(struct flash_bank *bank)
 	/* The QN908x uses the standard little endian CRC32 polynomial and all ones
 	 * as seed. The CRC32 is however finalized by one last xor operation that
 	 * is not part of the common CRC32 implementation, so we do that by hand */
-	uint32_t computed_crc = crc32_le(CRC32_POLY_LE, crc_seed,
-			info_page, sizeof(info_page));
+	uint32_t computed_crc;
+	retval = crc32_le(crc_seed, info_page, sizeof(info_page), &computed_crc);
+	if (retval != ERROR_OK)
+		return retval;
 	computed_crc ^= crc_seed;
 	uint32_t read_crc;
 	retval = target_read_u32(bank->target, QN908X_INFO_PAGE_CRC32, &read_crc);
