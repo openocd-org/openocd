@@ -23,6 +23,7 @@
 
 #include "image.h"
 #include "target.h"
+#include <helper/crc32.h>
 #include <helper/log.h>
 #include <helper/nvp.h>
 #include <server/server.h>
@@ -1272,41 +1273,11 @@ void image_close(struct image *image)
 
 int image_calculate_checksum(const uint8_t *buffer, uint32_t nbytes, uint32_t *checksum)
 {
-	uint32_t crc = 0xffffffff;
 	LOG_DEBUG("Calculating checksum");
 
-	static uint32_t crc32_table[256];
+	int retval = crc32_be(0xffffffff, buffer, nbytes, checksum);
+	if (retval == ERROR_OK)
+		LOG_DEBUG("Calculating checksum done; checksum=0x%" PRIx32, *checksum);
 
-	static bool first_init;
-	if (!first_init) {
-		/* Initialize the CRC table and the decoding table.  */
-		unsigned int i, j, c;
-		for (i = 0; i < 256; i++) {
-			/* as per gdb */
-			for (c = i << 24, j = 8; j > 0; --j)
-				c = c & 0x80000000 ? (c << 1) ^ 0x04c11db7 : (c << 1);
-			crc32_table[i] = c;
-		}
-
-		first_init = true;
-	}
-
-	while (nbytes > 0) {
-		int run = nbytes;
-		if (run > 32768)
-			run = 32768;
-		nbytes -= run;
-		while (run--) {
-			/* as per gdb */
-			crc = (crc << 8) ^ crc32_table[((crc >> 24) ^ *buffer++) & 255];
-		}
-		keep_alive();
-		if (openocd_is_shutdown_pending())
-			return ERROR_SERVER_INTERRUPTED;
-	}
-
-	LOG_DEBUG("Calculating checksum done; checksum=0x%" PRIx32, crc);
-
-	*checksum = crc;
-	return ERROR_OK;
+	return retval;
 }
