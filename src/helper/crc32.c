@@ -14,6 +14,7 @@
 
 #include "helper/crc32.h"
 #include "helper/log.h"
+#include "server/server.h"
 
 #include <stdint.h>
 #include <stddef.h>
@@ -22,6 +23,8 @@
  * CRC32 polynomial commonly used for little endian CRC32
  */
 #define CRC32_POLY_LE	0xedb88320
+
+#define KEEP_ALIVE_CHUNK_SIZE 65536
 
 static uint32_t *table_crc32_le;
 
@@ -42,9 +45,20 @@ int crc32_le(uint32_t seed, const uint8_t *data, size_t data_len,
 		}
 	}
 
-	for (size_t i = 0; i < data_len; i++)
-		seed = (seed >> 8) ^ table_crc32_le[(seed ^ data[i]) & 0xff];
+	while (data_len) {
+		size_t chunk = MIN(data_len, KEEP_ALIVE_CHUNK_SIZE);
 
+		for (size_t i = 0; i < chunk; i++)
+			seed = (seed >> 8) ^ table_crc32_le[(seed ^ data[i]) & 0xff];
+
+		data += chunk;
+		data_len -= chunk;
+
+		keep_alive();
+
+		if (openocd_is_shutdown_pending())
+			return ERROR_SERVER_INTERRUPTED;
+	}
 
 	*crc = seed;
 
