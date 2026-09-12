@@ -21,6 +21,7 @@
 #include <transport/transport.h>
 #include <helper/util.h>
 #include <helper/configuration.h>
+#include <helper/crc32.h>
 #include <flash/nor/core.h>
 #include <flash/nand/core.h>
 #include <pld/pld.h>
@@ -369,6 +370,7 @@ int openocd_main(int argc, char *argv[])
 
 	rtt_exit();
 	free_config();
+	crc32_exit();
 
 	log_exit();
 

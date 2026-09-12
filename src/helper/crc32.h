@@ -29,4 +29,9 @@
 int crc32_le(uint32_t seed, const uint8_t *data, size_t data_len,
 		uint32_t *crc);
 
+/**
+ * Deallocates memory used by CRC32 tables
+ */
+void crc32_exit(void);
+
 #endif /* OPENOCD_HELPER_CRC32_H */
