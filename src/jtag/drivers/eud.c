@@ -257,6 +257,31 @@ static int eud_op_no_payload(struct eud_device *dev, uint8_t opcode)
 	return eud_bulk_write(dev, &opcode, sizeof(opcode));
 }
 
+static int eud_swd_drain_in(void)
+{
+	uint8_t buf[EUD_SWD_BUFFER_SIZE];
+
+	/*
+	 * SWD_PERIPH_RST is NAKed while the IN buffer is full and the OUT
+	 * buffer is non-empty.
+	 */
+	while (1) {
+		int transferred;
+		int ret = libusb_bulk_transfer(eud_swd.handle, EUD_EP_IN, buf,
+								 sizeof(buf), &transferred, 100);
+		if (ret == LIBUSB_ERROR_TIMEOUT && transferred == 0)
+			return ERROR_OK;
+		if (ret != LIBUSB_SUCCESS) {
+			LOG_ERROR("EUD SWD IN drain failed: %s", libusb_error_name(ret));
+			return jtag_libusb_error(ret);
+		}
+		if (transferred == 0)
+			return ERROR_OK;
+
+		LOG_DEBUG("drained %d bytes from EUD SWD IN buffer", transferred);
+	}
+}
+
 static int eud_ctl_enable_swd(void)
 {
 	int retval = eud_open(EUD_CTL_PID, &eud_ctl);
@@ -319,7 +344,11 @@ static int eud_swd_set_speed_index(int speed_index)
 
 static int eud_swd_init_defaults(void)
 {
-	int retval = eud_op_no_payload(&eud_swd, EUD_SWD_CMD_PERIPH_RST);
+	int retval = eud_swd_drain_in();
+	if (retval != ERROR_OK)
+		return retval;
+
+	retval = eud_op_no_payload(&eud_swd, EUD_SWD_CMD_PERIPH_RST);
 	if (retval != ERROR_OK)
 		return retval;
 
