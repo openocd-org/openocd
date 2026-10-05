@@ -138,22 +138,16 @@ static struct eud_swd_transfer eud_queue[EUD_SWD_BUFFER_SIZE];
 static unsigned int eud_queue_len;
 static unsigned int eud_queue_out_len;
 static unsigned int eud_queue_in_len;
-static int eud_speed_index = 0xa;
+static int eud_speed_index = 4;
 
 static const unsigned int eud_speed_khz[] = {
-	120000,
-	80000,
-	60000,
-	40000,
 	30000,
+	20000,
 	15000,
+	10000,
 	7500,
 	3750,
 	1875,
-	938,
-	469,
-	234,
-	117,
 };
 
 static void eud_close(struct eud_device *dev)
