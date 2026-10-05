@@ -282,6 +282,31 @@ static int eud_swd_drain_in(void)
 	}
 }
 
+/*
+ * An OUT packet that reaches the SWD function while it is still executing the
+ * previous one is not flow controlled: the host gets no valid handshake, the
+ * transfer fails with LIBUSB_ERROR_IO and the function stops answering until
+ * SWD_PERIPH_EN is toggled. So close the command with STATUS and FLUSH and
+ * read the reply, which comes only once the command has run, before sending
+ * anything else.
+ */
+static int eud_swd_op(uint8_t opcode, uint32_t payload)
+{
+	uint8_t out[5 + EUD_SWD_QUEUE_TRAILER_SIZE];
+	uint8_t status[EUD_SWD_STATUS_SIZE];
+
+	out[0] = opcode;
+	h_u32_to_le(&out[1], payload);
+	out[5] = EUD_SWD_CMD_STATUS;
+	out[6] = EUD_SWD_CMD_FLUSH;
+
+	int retval = eud_bulk_write(&eud_swd, out, sizeof(out));
+	if (retval != ERROR_OK)
+		return retval;
+
+	return eud_bulk_read(&eud_swd, status, sizeof(status));
+}
+
 static int eud_ctl_enable_swd(void)
 {
 	int retval = eud_open(EUD_CTL_PID, &eud_ctl);
@@ -334,7 +359,7 @@ static int eud_swd_set_speed_index(int speed_index)
 		return ERROR_FAIL;
 	}
 
-	int retval = eud_op(&eud_swd, EUD_SWD_CMD_FREQ, speed_index);
+	int retval = eud_swd_op(EUD_SWD_CMD_FREQ, speed_index);
 	if (retval != ERROR_OK)
 		return retval;
 
@@ -356,13 +381,12 @@ static int eud_swd_init_defaults(void)
 	if (retval != ERROR_OK)
 		return retval;
 
-	retval = eud_op(&eud_swd, EUD_SWD_CMD_DELAY,
-					FIELD_PREP(SWD_CMD_DELAY_TIME, 18));
+	retval = eud_swd_op(EUD_SWD_CMD_DELAY, FIELD_PREP(SWD_CMD_DELAY_TIME, 18));
 	if (retval != ERROR_OK)
 		return retval;
 
-	return eud_op(&eud_swd, EUD_SWD_CMD_TIMING,
-				  FIELD_PREP(SWD_CMD_TIMING_RETRY_COUNT, 4095));
+	return eud_swd_op(EUD_SWD_CMD_TIMING,
+			FIELD_PREP(SWD_CMD_TIMING_RETRY_COUNT, 4095));
 }
 
 static int eud_swd_bitbang(uint32_t payload)
@@ -379,16 +403,6 @@ static int eud_swd_bitbang(uint32_t payload)
 		return retval;
 
 	return eud_bulk_read(&eud_swd, in, sizeof(in));
-}
-
-static int eud_ditms_u16(uint16_t tms, uint16_t count)
-{
-	int retval = eud_op(&eud_swd, EUD_SWD_CMD_DITMS,
-			FIELD_PREP(SWD_CMD_DITMS_DATA, tms) |
-			FIELD_PREP(SWD_CMD_DITMS_COUNT, count));
-	if (retval == ERROR_OK)
-		alive_sleep(1);
-	return retval;
 }
 
 static int eud_swd_prepare(void)
@@ -421,7 +435,9 @@ static int eud_ditms_sequence(const uint8_t *seq, unsigned int bit_len)
 		unsigned int payload_bits = MIN(cmd_len, SWD_CMD_DITMS_DATA_BITS);
 		uint16_t tms = buf_get_u32(seq, bit_pos, payload_bits);
 
-		retval = eud_ditms_u16(tms, cmd_len - 1);
+		retval = eud_swd_op(EUD_SWD_CMD_DITMS,
+				FIELD_PREP(SWD_CMD_DITMS_DATA, tms) |
+				FIELD_PREP(SWD_CMD_DITMS_COUNT, cmd_len - 1));
 		if (retval != ERROR_OK)
 			break;
 
