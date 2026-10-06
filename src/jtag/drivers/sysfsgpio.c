@@ -65,13 +65,15 @@ static bool is_gpio_valid(int gpio)
 static int open_write_close(const char *name, const char *valstr)
 {
 	int ret;
+	int saved_errno;
 	int fd = open(name, O_WRONLY);
 	if (fd < 0)
 		return fd;
 
 	ret = write(fd, valstr, strlen(valstr));
+	saved_errno = errno;
 	close(fd);
-
+	errno = saved_errno;
 	return ret;
 }
 
