@@ -71,6 +71,8 @@ static void queue_drop_head(struct queue *queue)
 	free(queue->head->tms);
 	free(queue->head);
 	queue->head = head;
+	if (!head)
+		queue->tail = NULL;
 }
 
 static void queue_free(struct queue *queue)
@@ -86,10 +88,12 @@ static void queue_free(struct queue *queue)
 static struct queue *queue_alloc(void)
 {
 	struct queue *queue = malloc(sizeof(*queue));
-	if (queue)
+	if (queue) {
 		queue->head = NULL;
-	else
+		queue->tail = NULL;
+	} else {
 		LOG_ERROR("Not enough memory");
+	}
 
 	return queue;
 }
@@ -522,7 +526,7 @@ static int osbdm_add_scan(
 
 	/* Move to end state
 	 */
-	if (tap_get_state() != tap_get_end_state()) {
+	if (tap_get_state() != tap_get_end_state() && queue->tail) {
 		/* Exit from IRSHIFT/DRSHIFT */
 		buf_set_u32(queue->tail->tms, queue->tail->len - 1, 1, 1);
 
