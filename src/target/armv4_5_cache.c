@@ -28,7 +28,8 @@ int armv4_5_identify_cache(uint32_t cache_type_reg, struct armv4_5_cache_common 
 	if ((assoc != 0) || (M != 1)) /* assoc 0 and M 1 means cache absent */ {
 		/* cache is present */
 		cache->d_u_size.linelen = 1 << (len + 3);
-		cache->d_u_size.associativity = multiplier << (assoc - 1);
+		cache->d_u_size.associativity =
+			assoc ? (multiplier << (assoc - 1)) : 1;
 		cache->d_u_size.nsets = 1 << (size + 6 - assoc - len);
 		cache->d_u_size.cachesize = multiplier << (size + 8);
 	} else {
@@ -49,7 +50,8 @@ int armv4_5_identify_cache(uint32_t cache_type_reg, struct armv4_5_cache_common 
 		if ((assoc != 0) || (M != 1)) /* assoc 0 and M 1 means cache absent */ {
 			/* cache is present */
 			cache->i_size.linelen = 1 << (len + 3);
-			cache->i_size.associativity = multiplier << (assoc - 1);
+			cache->i_size.associativity =
+				assoc ? (multiplier << (assoc - 1)) : 1;
 			cache->i_size.nsets = 1 << (size + 6 - assoc - len);
 			cache->i_size.cachesize = multiplier << (size + 8);
 		} else {
