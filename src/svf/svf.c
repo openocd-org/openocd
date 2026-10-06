@@ -566,7 +566,12 @@ COMMAND_HANDLER(handle_svf_command)
 			svf_getline(&svf_command_buffer, &svf_command_buffer_size, svf_fd);
 			svf_total_lines++;
 		}
-		rewind(svf_fd);
+		if (fseek(svf_fd, 0, SEEK_SET) != 0) {
+			command_print(CMD, "failed to rewind svf file");
+			ret = ERROR_FAIL;
+			goto free_all;
+		}
+		clearerr(svf_fd);
 	}
 	while (svf_read_command_from_file(svf_fd) == ERROR_OK) {
 		/* Log Output */
