@@ -213,8 +213,19 @@ int arm_mode_to_number(enum arm_mode mode)
 	case ARM_MODE_HYP:
 		return 8;
 	default:
-		LOG_ERROR("invalid mode value encountered %d", mode);
-		return -1;
+		LOG_ERROR("BUG: invalid ARM mode value encountered %d", mode);
+		/*
+		 * is_arm_mode() rejects every mode without a register map row,
+		 * so a guarded caller cannot get here. Not every user of
+		 * ARMV4_5_CORE_REG_MODE() is guarded, though, and -1 would
+		 * index armv4_5_core_reg_map out of bounds. Return a valid row
+		 * instead: these modes have no correct one, so this is a
+		 * backstop, not a mapping, and the error above is still
+		 * reported. Returning a value here also keeps the function
+		 * total, which is what the Static Analyzer needs in order to
+		 * bound the index.
+		 */
+		return 0;
 	}
 }
 
