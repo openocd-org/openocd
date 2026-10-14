@@ -16,9 +16,11 @@
 #include <helper/align.h>
 #include <helper/binarybuffer.h>
 #include <helper/bits.h>
+#include <helper/crc32.h>
 #include <target/algorithm.h>
 #include <target/arm_adi_v5.h>
 #include <target/cortex_m.h>
+#include <target/breakpoints.h>
 #include "stm32l4x.h"
 
 /* STM32L4xxx series for reference.
@@ -155,6 +157,8 @@
 /* the registers WRPxyR have UNLOCK bit - writing zero locks the write
  * protection region permanently! */
 #define F_WRP_HAS_LOCK		BIT(5)
+/* this flag indicates if the device has the same flash registers as STM32H5 */
+#define F_HAS_H5_FLASH_REGS BIT(6)
 /* end of STM32L4 flags ******************************************************/
 
 
@@ -172,6 +176,17 @@ enum stm32l4_flash_reg_index {
 	STM32_FLASH_WRP1BR_INDEX,
 	STM32_FLASH_WRP2AR_INDEX,
 	STM32_FLASH_WRP2BR_INDEX,
+	/* H5 specific registers */
+	STM32_FLASH_OPTCR_INDEX,
+	STM32_FLASH_CCR_INDEX,
+	STM32_FLASH_OPTSR_CUR_INDEX,
+	STM32_FLASH_OPTSR_PRG_INDEX,
+	STM32_FLASH_OPTSR2_CUR_INDEX,
+	STM32_FLASH_OPTSR2_PRG_INDEX,
+	STM32_FLASH_WRP1_CUR_INDEX,
+	STM32_FLASH_WRP1_PRG_INDEX,
+	STM32_FLASH_WRP2_CUR_INDEX,
+	STM32_FLASH_WRP2_PRG_INDEX,
 	STM32_FLASH_REG_INDEX_NUM,
 };
 
@@ -180,6 +195,46 @@ enum stm32l4_rdp {
 	RDP_LEVEL_0_5 = 0x55, /* for devices with TrustZone enabled */
 	RDP_LEVEL_1   = 0x00,
 	RDP_LEVEL_2   = 0xCC
+};
+
+enum stm32h5_pstate {
+	PSTATE_OPEN				= 0xED,
+	PSTATE_PROVISIONING		= 0x17,
+	PSTATE_IROT_PROVISIONED	= 0x2E,
+	PSTATE_TZ_CLOSED		= 0xC6,
+	PSTATE_CLOSED			= 0x72,
+	PSTATE_LOCKED			= 0x5C,
+	PSTATE_REGRESSION		= 0x9A,
+	PSTATE_NS_REGRESSION	= 0xA3
+};
+
+static const char *stm32h5_product_state_str(enum stm32h5_pstate pstate)
+{
+	switch (pstate) {
+	case PSTATE_OPEN:
+		return "Open";
+	case PSTATE_PROVISIONING:
+		return "Provisioning";
+	case PSTATE_IROT_PROVISIONED:
+		return "iROT-Provisioned";
+	case PSTATE_TZ_CLOSED:
+		return "TZ-Closed";
+	case PSTATE_CLOSED:
+		return "Closed";
+	case PSTATE_LOCKED:
+		return "Locked";
+	case PSTATE_REGRESSION:
+		return "Regression";
+	case PSTATE_NS_REGRESSION:
+		return "NS-Regression";
+	}
+
+	return "Unknown";
+}
+
+enum stm32h5_tzen {
+	TZEN_DISABLED	= 0xC3,
+	TZEN_ENABLED	= 0xB4
 };
 
 static const uint32_t stm32l4_flash_regs[STM32_FLASH_REG_INDEX_NUM] = {
@@ -233,6 +288,50 @@ static const uint32_t stm32l5_s_flash_regs[STM32_FLASH_REG_INDEX_NUM] = {
 	[STM32_FLASH_WRP2BR_INDEX]   = 0x06C,
 };
 
+static const uint32_t stm32h5_ns_flash_regs[STM32_FLASH_REG_INDEX_NUM] = {
+	[STM32_FLASH_ACR_INDEX]			= 0x000,
+	[STM32_FLASH_KEYR_INDEX]		= 0x004,
+	[STM32_FLASH_OPTKEYR_INDEX]		= 0x00C,
+	[STM32_FLASH_OPTCR_INDEX]		= 0x01C,
+	[STM32_FLASH_SR_INDEX]			= 0x020,
+	[STM32_FLASH_CR_INDEX]			= 0x028,
+	[STM32_FLASH_CCR_INDEX]			= 0x030,
+	[STM32_FLASH_OPTSR_CUR_INDEX]	= 0x050,
+	[STM32_FLASH_OPTSR_PRG_INDEX]	= 0x054,
+	[STM32_FLASH_OPTSR2_CUR_INDEX]	= 0x070,
+	[STM32_FLASH_OPTSR2_PRG_INDEX]	= 0x074,
+	[STM32_FLASH_WRP1_CUR_INDEX]	= 0x0E8,
+	[STM32_FLASH_WRP1_PRG_INDEX]	= 0x0EC,
+	[STM32_FLASH_WRP2_CUR_INDEX]	= 0x1E8,
+	[STM32_FLASH_WRP2_PRG_INDEX]	= 0x1EC,
+};
+
+static const uint32_t stm32h5_s_flash_regs[STM32_FLASH_REG_INDEX_NUM] = {
+	[STM32_FLASH_ACR_INDEX]			= 0x000,
+	[STM32_FLASH_KEYR_INDEX]		= 0x008,
+	[STM32_FLASH_OPTKEYR_INDEX]		= 0x00C,
+	[STM32_FLASH_OPTCR_INDEX]		= 0x01C,
+	[STM32_FLASH_SR_INDEX]			= 0x024,
+	[STM32_FLASH_CR_INDEX]			= 0x02C,
+	[STM32_FLASH_CCR_INDEX]			= 0x034,
+	[STM32_FLASH_OPTSR_CUR_INDEX]	= 0x050,
+	[STM32_FLASH_OPTSR_PRG_INDEX]	= 0x054,
+	[STM32_FLASH_OPTSR2_CUR_INDEX]	= 0x070,
+	[STM32_FLASH_OPTSR2_PRG_INDEX]	= 0x074,
+	[STM32_FLASH_WRP1_CUR_INDEX]	= 0x0E8,
+	[STM32_FLASH_WRP1_PRG_INDEX]	= 0x0EC,
+	[STM32_FLASH_WRP2_CUR_INDEX]	= 0x1E8,
+	[STM32_FLASH_WRP2_PRG_INDEX]	= 0x1EC,
+};
+
+struct rsslib_data_provisioning_conf {
+	uint32_t p_source;        /* Address of the Data to be provisioned, shall be in SRAM3 */
+	uint32_t p_destination;   /* Address in OBKeys sections where to provision Data */
+	uint32_t size;            /* Size in bytes of the Data to be provisioned */
+	uint32_t do_encryption;   /* Notifies RSSLIB_DataProvisioning to encrypt or not Data */
+	uint32_t crc;             /* CRC over full Data buffer and previous field in the structure */
+};
+
 struct stm32l4_rev {
 	const uint16_t rev;
 	const char *str;
@@ -249,12 +348,13 @@ struct stm32l4_part_info {
 	const uint32_t fsize_addr;
 	const uint32_t otp_base;
 	const uint32_t otp_size;
+	const uint32_t wps_group_size; /* write protection group sectors' count */
 };
 
 struct stm32l4_flash_bank {
 	bool probed;
 	uint32_t idcode;
-	unsigned int bank1_sectors;
+	unsigned int bank1_sectors, bank1_prot_blocks;
 	bool dual_bank_mode;
 	int hole_sectors;
 	uint32_t user_bank_size;
@@ -274,8 +374,10 @@ struct stm32l4_flash_bank {
 	const uint32_t *flash_regs;
 	bool otp_enabled;
 	enum stm32l4_rdp rdp;
+	enum stm32h5_pstate pstate;
 	bool tzen;
-	uint32_t optr;
+	uint32_t optr, optsr_cur, optsr2_cur; /* options cache to trigger re-probing */
+	uint32_t available_rm_addr, rss_lib_addr;
 };
 
 enum stm32_bank_id {
@@ -294,10 +396,14 @@ struct stm32l4_wrp {
 };
 
 /* human readable list of families this drivers supports (sorted alphabetically) */
-static const char *device_families = "STM32C0/G0/G4/L4/L4+/L5/U0/U3/U5/WB/WBA/WL";
+static const char *device_families = "STM32C0/G0/G4/H5/L4/L4+/L5/U0/U3/U5/WB/WBA/WL";
 
 static const struct stm32l4_rev stm32l47_l48xx_revs[] = {
 	{ 0x1000, "1" }, { 0x1001, "2" }, { 0x1003, "3" }, { 0x1007, "4" }
+};
+
+static const struct stm32l4_rev stm32h52_h53xx_revs[] = {
+	{ 0x1000, "A" }, { 0x1001, "Z" }, { 0x1007, "X" },
 };
 
 static const struct stm32l4_rev stm32u3b_u3cxx_revs[] = {
@@ -459,6 +565,20 @@ static const struct stm32l4_part_info stm32l4_parts[] = {
 	  .fsize_addr            = 0x0BFA07A0,
 	  .otp_base              = 0x0BFA0000,
 	  .otp_size              = 512,
+	},
+	{
+	  .id                    = DEVID_STM32H52_H53XX,
+	  .revs                  = stm32h52_h53xx_revs,
+	  .num_revs              = ARRAY_SIZE(stm32h52_h53xx_revs),
+	  .device_str            = "STM32H52/H53xx",
+	  .max_flash_size_kb     = 512,
+	  .flags                 = F_HAS_DUAL_BANK | F_HAS_TZ | F_QUAD_WORD_PROG
+								| F_HAS_H5_FLASH_REGS,
+	  .flash_regs_base       = 0x40022000,
+	  .fsize_addr            = 0x08FFF80C,
+	  .otp_base              = 0x08FFF000,
+	  .otp_size              = 2048,
+	  .wps_group_size		 = 4,
 	},
 	{
 	  .id                    = DEVID_STM32L43_L44XX,
@@ -1006,6 +1126,20 @@ static void stm32l4_sync_rdp_tzen(struct flash_bank *bank)
 	stm32l4_info->rdp = rdp;
 }
 
+static void stm32h5_sync_product_state(struct flash_bank *bank)
+{
+	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
+
+	enum stm32h5_tzen tzen = false;
+
+	stm32l4_info->tzen = TZEN_DISABLED;
+	if (stm32l4_info->part_info->flags & F_HAS_TZ)
+		tzen = (stm32l4_info->optsr2_cur >> FLASH_TZEN_POS) & FLASH_TZEN_MASK;
+
+	stm32l4_info->tzen = (tzen == TZEN_DISABLED) ? false : true;
+	stm32l4_info->pstate = (stm32l4_info->optsr_cur >> FLASH_PSTATE_POS) & FLASH_PSTATE_MASK;
+}
+
 static inline uint32_t stm32l4_get_flash_reg(struct flash_bank *bank, uint32_t reg_offset)
 {
 	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
@@ -1043,9 +1177,9 @@ static inline int stm32l4_write_flash_reg_by_index(struct flash_bank *bank,
 	return stm32l4_write_flash_reg(bank, stm32l4_info->flash_regs[reg_index], value);
 }
 
-static int stm32l4_wait_status_busy(struct flash_bank *bank, int timeout)
+static int stm32l4_wait_status_flags(struct flash_bank *bank, int timeout,  uint32_t flags,
+	enum stm32l4_flash_reg_index sr_cr_index, uint32_t flash_error, uint32_t flash_wrperr)
 {
-	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
 	uint32_t status;
 	int retval = ERROR_OK;
 
@@ -1054,9 +1188,11 @@ static int stm32l4_wait_status_busy(struct flash_bank *bank, int timeout)
 		retval = stm32l4_read_flash_reg_by_index(bank, STM32_FLASH_SR_INDEX, &status);
 		if (retval != ERROR_OK)
 			return retval;
-		LOG_DEBUG("status: 0x%" PRIx32, status);
-		if ((status & stm32l4_info->sr_bsy_mask) == 0)
+		LOG_DEBUG("status: 0x%" PRIx32 "", status);
+
+		if ((status & flags) == 0)
 			break;
+
 		if (timeout-- <= 0) {
 			LOG_ERROR("timed out waiting for flash");
 			return ERROR_FAIL;
@@ -1064,23 +1200,41 @@ static int stm32l4_wait_status_busy(struct flash_bank *bank, int timeout)
 		alive_sleep(1);
 	}
 
-	if (status & stm32l4_info->sr_wrperr_mask) {
+	if (status & flash_wrperr) {
 		LOG_ERROR("stm32x device protected");
 		retval = ERROR_FAIL;
 	}
 
 	/* Clear but report errors */
-	if (status & stm32l4_info->sr_error) {
+	if (status & flash_error) {
 		if (retval == ERROR_OK)
 			retval = ERROR_FAIL;
 		/* If this operation fails, we ignore it and report the original
 		 * retval
 		 */
-		stm32l4_write_flash_reg_by_index(bank, STM32_FLASH_SR_INDEX,
-				status & stm32l4_info->sr_error);
+		stm32l4_write_flash_reg_by_index(bank, sr_cr_index, status & flash_error);
 	}
 
 	return retval;
+}
+
+static int stm32l4_wait_status_prev_op(struct flash_bank *bank, int timeout)
+{
+	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
+	if (stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS)
+		return stm32l4_wait_status_flags(bank, timeout, FLASH_BSY_H5 | FLASH_WBNE | FLASH_DBNE,
+			stm32l4_info->status_clear_index, stm32l4_info->sr_error, stm32l4_info->sr_wrperr_mask);
+
+	return stm32l4_wait_status_flags(bank, timeout, stm32l4_info->sr_bsy_mask, stm32l4_info->status_clear_index,
+		stm32l4_info->sr_error, stm32l4_info->sr_wrperr_mask);
+}
+
+static int stm32l4_wait_status_busy(struct flash_bank *bank, int timeout)
+{
+	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
+
+	return stm32l4_wait_status_flags(bank, timeout, stm32l4_info->sr_bsy_mask, stm32l4_info->status_clear_index,
+		stm32l4_info->sr_error, stm32l4_info->sr_wrperr_mask);
 }
 
 /** set all FLASH_SECBB registers to the same value */
@@ -1096,20 +1250,25 @@ static int stm32l4_set_secbb(struct flash_bank *bank, uint32_t value)
 	 *  2- add ISB instruction after modifying the page security attribute in SECBBxRy
 	 *     this step is not need in case of JTAG direct access
 	 */
-	int retval = stm32l4_wait_status_busy(bank, FLASH_ERASE_TIMEOUT);
+	int retval = stm32l4_wait_status_prev_op(bank, FLASH_ERASE_TIMEOUT);
 	if (retval != ERROR_OK)
 		return retval;
 
 	/* write SECBBxRy registers */
 	LOG_DEBUG("setting secure block-based areas registers (SECBBxRy) to 0x%08x", value);
 
-	const uint8_t secbb_regs[] = {
-			FLASH_SECBB1(1), FLASH_SECBB1(2), FLASH_SECBB1(3), FLASH_SECBB1(4), /* bank 1 SECBB register offsets */
-			FLASH_SECBB2(1), FLASH_SECBB2(2), FLASH_SECBB2(3), FLASH_SECBB2(4)  /* bank 2 SECBB register offsets */
+	static const uint32_t l4_secbb_regs[] = {
+		FLASH_SECBB1(1), FLASH_SECBB1(2), FLASH_SECBB1(3), FLASH_SECBB1(4),
+		FLASH_SECBB2(1), FLASH_SECBB2(2), FLASH_SECBB2(3), FLASH_SECBB2(4)
 	};
+	static const uint32_t h5_secbb_regs[] = {
+		FLASH_SECBB1_H5(1), FLASH_SECBB1_H5(2), FLASH_SECBB1_H5(3), FLASH_SECBB1_H5(4),
+		FLASH_SECBB2_H5(1), FLASH_SECBB2_H5(2), FLASH_SECBB2_H5(3), FLASH_SECBB2_H5(4)
+	};
+	const uint32_t *secbb_regs = stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS ?
+		h5_secbb_regs : l4_secbb_regs;
 
-
-	unsigned int num_secbb_regs = ARRAY_SIZE(secbb_regs);
+	unsigned int num_secbb_regs = ARRAY_SIZE(l4_secbb_regs);
 
 	/* in single bank mode, it's useless to modify FLASH_SECBB2Rx registers
 	 * then consider only the first half of secbb_regs
@@ -1136,8 +1295,8 @@ static inline int stm32l4_get_flash_cr_with_lock_index(struct flash_bank *bank)
 static int stm32l4_unlock_reg(struct flash_bank *bank)
 {
 	const uint32_t flash_cr_index = stm32l4_get_flash_cr_with_lock_index(bank);
-	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
 	uint32_t ctrl;
+	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
 
 	/* first check if not already unlocked
 	 * otherwise writing on STM32_FLASH_KEYR will fail
@@ -1172,14 +1331,19 @@ static int stm32l4_unlock_reg(struct flash_bank *bank)
 
 static int stm32l4_unlock_option_reg(struct flash_bank *bank)
 {
-	const uint32_t flash_cr_index = stm32l4_get_flash_cr_with_lock_index(bank);
+	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
+
+	const uint32_t flash_cr_index = stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS ?
+		STM32_FLASH_OPTCR_INDEX : stm32l4_get_flash_cr_with_lock_index(bank);
+	const uint32_t flash_optlock_index = stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS ?
+		FLASH_OPTLOCK_H5 : FLASH_OPTLOCK;
 	uint32_t ctrl;
 
 	int retval = stm32l4_read_flash_reg_by_index(bank, flash_cr_index, &ctrl);
 	if (retval != ERROR_OK)
 		return retval;
 
-	if ((ctrl & FLASH_OPTLOCK) == 0)
+	if ((ctrl & flash_optlock_index) == 0)
 		return ERROR_OK;
 
 	/* unlock option registers */
@@ -1195,7 +1359,7 @@ static int stm32l4_unlock_option_reg(struct flash_bank *bank)
 	if (retval != ERROR_OK)
 		return retval;
 
-	if (ctrl & FLASH_OPTLOCK) {
+	if (ctrl & flash_optlock_index) {
 		LOG_ERROR("options not unlocked STM32_FLASH_CR: %" PRIx32, ctrl);
 		return ERROR_TARGET_FAILURE;
 	}
@@ -1205,6 +1369,11 @@ static int stm32l4_unlock_option_reg(struct flash_bank *bank)
 
 static int stm32l4_perform_obl_launch(struct flash_bank *bank)
 {
+	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
+
+	if (stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS)
+		return ERROR_FLASH_OPER_UNSUPPORTED;
+
 	int retval, retval2;
 
 	retval = stm32l4_unlock_reg(bank);
@@ -1227,7 +1396,6 @@ static int stm32l4_perform_obl_launch(struct flash_bank *bank)
 	stm32l4_write_flash_reg_by_index(bank, STM32_FLASH_CR_INDEX, FLASH_OBL_LAUNCH);
 
 	/* Need to re-probe after change */
-	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
 	stm32l4_info->probed = false;
 
 err_lock:
@@ -1256,10 +1424,21 @@ static int stm32l4_write_option(struct flash_bank *bank, uint32_t reg_offset,
 	const uint32_t *saved_flash_regs = stm32l4_info->flash_regs;
 	if (stm32l4_info->part_info->flags & F_HAS_L5_FLASH_REGS)
 		stm32l4_info->flash_regs = stm32l5_ns_flash_regs;
+	else if ((stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS) &&
+		(stm32l4_info->part_info->flags & F_HAS_TZ))
+		stm32l4_info->flash_regs = stm32h5_ns_flash_regs;
 
-	retval = stm32l4_unlock_reg(bank);
-	if (retval != ERROR_OK)
-		goto err_lock;
+	if (!(stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS)) {
+		retval = stm32l4_unlock_reg(bank);
+		if (retval != ERROR_OK)
+			goto err_lock;
+	}
+
+	if (stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS) {
+		retval = stm32l4_wait_status_prev_op(bank, FLASH_ERASE_TIMEOUT);
+		if (retval != ERROR_OK)
+			goto err_lock;
+	}
 
 	retval = stm32l4_unlock_option_reg(bank);
 	if (retval != ERROR_OK)
@@ -1271,15 +1450,22 @@ static int stm32l4_write_option(struct flash_bank *bank, uint32_t reg_offset,
 	if (retval != ERROR_OK)
 		goto err_lock;
 
-	retval = stm32l4_write_flash_reg_by_index(bank, STM32_FLASH_CR_INDEX, FLASH_OPTSTRT);
+	if (stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS)
+		retval = stm32l4_write_flash_reg_by_index(bank, STM32_FLASH_OPTCR_INDEX, FLASH_OPTSTRT_H5);
+	else
+		retval = stm32l4_write_flash_reg_by_index(bank, STM32_FLASH_CR_INDEX, FLASH_OPTSTRT);
+
 	if (retval != ERROR_OK)
 		goto err_lock;
 
 	retval = stm32l4_wait_status_busy(bank, FLASH_ERASE_TIMEOUT);
 
 err_lock:
-	retval2 = stm32l4_write_flash_reg_by_index(bank, stm32l4_get_flash_cr_with_lock_index(bank),
-			FLASH_LOCK | FLASH_OPTLOCK);
+	if (stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS)
+		retval2 = stm32l4_write_flash_reg_by_index(bank, STM32_FLASH_OPTCR_INDEX, FLASH_OPTLOCK_H5);
+	else
+		retval2 = stm32l4_write_flash_reg_by_index(bank, stm32l4_get_flash_cr_with_lock_index(bank),
+				FLASH_LOCK | FLASH_OPTLOCK);
 	stm32l4_info->flash_regs = saved_flash_regs;
 
 	if (retval != ERROR_OK)
@@ -1388,7 +1574,41 @@ static int stm32l4_write_all_wrpxy(struct flash_bank *bank, struct stm32l4_wrp *
 	return ERROR_OK;
 }
 
-static int stm32l4_protect_check(struct flash_bank *bank)
+static int stm32l4_protect_check_h5(struct flash_bank *bank)
+{
+	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
+	uint32_t wrp1;
+
+	/* Read bank 1 'write protection' settings */
+	int retval = stm32l4_read_flash_reg_by_index(bank, STM32_FLASH_WRP1_CUR_INDEX, &wrp1);
+	if (retval != ERROR_OK) {
+		LOG_ERROR("unable to read WRP1_CUR register");
+		return retval;
+	}
+
+	for (unsigned int i = 0; i < stm32l4_info->bank1_prot_blocks; i++)
+		bank->prot_blocks[i].is_protected = wrp1 & BIT(i) ? 0 : 1;
+
+	if (!stm32l4_info->dual_bank_mode)
+		return ERROR_OK;
+
+	/* Read bank 2 'write protection' settings */
+	uint32_t wrp2;
+	retval = stm32l4_read_flash_reg_by_index(bank, STM32_FLASH_WRP2_CUR_INDEX, &wrp2);
+	if (retval != ERROR_OK) {
+		LOG_ERROR("unable to read WRP2_CUR register");
+		return retval;
+	}
+
+	const unsigned int bank2_prot_blocks = bank->num_prot_blocks - stm32l4_info->bank1_prot_blocks;
+
+	for (unsigned int i = 0; i < bank2_prot_blocks; i++)
+		bank->prot_blocks[i + stm32l4_info->bank1_prot_blocks].is_protected = wrp2 & BIT(i) ? 0 : 1;
+
+	return ERROR_OK;
+}
+
+static int stm32l4_protect_check_l4(struct flash_bank *bank)
 {
 	unsigned int n_wrp;
 	struct stm32l4_wrp wrpxy[4];
@@ -1412,6 +1632,16 @@ static int stm32l4_protect_check(struct flash_bank *bank)
 	return ERROR_OK;
 }
 
+static int stm32l4_protect_check(struct flash_bank *bank)
+{
+	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
+	if (stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS) {
+		return stm32l4_protect_check_h5(bank);
+	} else {
+		return stm32l4_protect_check_l4(bank);
+	}
+}
+
 static int stm32l4_erase(struct flash_bank *bank, unsigned int first,
 		unsigned int last)
 {
@@ -1430,7 +1660,7 @@ static int stm32l4_erase(struct flash_bank *bank, unsigned int first,
 		return ERROR_TARGET_NOT_HALTED;
 	}
 
-	if (stm32l4_info->tzen && (stm32l4_info->rdp == RDP_LEVEL_0)) {
+	if (stm32l4_info->tzen && (stm32l4_info->rdp == RDP_LEVEL_0 || stm32l4_info->pstate == PSTATE_OPEN)) {
 		/* set all FLASH pages as secure */
 		retval = stm32l4_set_secbb(bank, FLASH_SECBB_SECURE);
 		if (retval != ERROR_OK) {
@@ -1455,7 +1685,7 @@ static int stm32l4_erase(struct flash_bank *bank, unsigned int first,
 	4. Wait for the BSY bit to be cleared
 	 */
 
-	retval = stm32l4_wait_status_busy(bank, FLASH_ERASE_TIMEOUT);
+	retval = stm32l4_wait_status_prev_op(bank, FLASH_ERASE_TIMEOUT);
 	if (retval != ERROR_OK)
 		goto err_lock;
 
@@ -1479,9 +1709,9 @@ static int stm32l4_erase(struct flash_bank *bank, unsigned int first,
 
 err_lock:
 	retval2 = stm32l4_write_flash_reg_by_index(bank, stm32l4_get_flash_cr_with_lock_index(bank),
-			stm32l4_info->cr_lock_mask);
+		stm32l4_info->cr_lock_mask);
 
-	if (stm32l4_info->tzen && (stm32l4_info->rdp == RDP_LEVEL_0)) {
+	if (stm32l4_info->tzen && (stm32l4_info->rdp == RDP_LEVEL_0 || stm32l4_info->pstate == PSTATE_OPEN)) {
 		/* restore all FLASH pages as non-secure */
 		int retval3 = stm32l4_set_secbb(bank, FLASH_SECBB_NON_SECURE);
 		if (retval3 != ERROR_OK)
@@ -1494,7 +1724,48 @@ err_lock:
 	return retval2;
 }
 
-static int stm32l4_protect_same_bank(struct flash_bank *bank, enum stm32_bank_id bank_id, int set,
+static int stm32l4_protect_same_bank_h5(struct flash_bank *bank, enum stm32_bank_id bank_id, int set,
+		unsigned int first, unsigned int last)
+{
+	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
+
+	if (bank_id == STM32_BANK2 && !(stm32l4_info->dual_bank_mode)) {
+		LOG_ERROR("this device have a single bank");
+		return ERROR_FAIL;
+	}
+
+	enum stm32l4_flash_reg_index wrp_cur_idx = STM32_FLASH_WRP1_CUR_INDEX;
+	enum stm32l4_flash_reg_index wrp_prg_idx = STM32_FLASH_WRP1_PRG_INDEX;
+
+	if (bank_id == STM32_BANK2) {
+		wrp_cur_idx = STM32_FLASH_WRP2_CUR_INDEX;
+		wrp_prg_idx = STM32_FLASH_WRP2_PRG_INDEX;
+		first -= stm32l4_info->bank1_prot_blocks;
+		last -= stm32l4_info->bank1_prot_blocks;
+	}
+
+	uint32_t protection;
+
+	/* Read 'write protection' settings */
+	int retval = stm32l4_read_flash_reg_by_index(bank, wrp_cur_idx, &protection);
+	if (retval != ERROR_OK) {
+		LOG_DEBUG("unable to read BANK %d WRP_CUR register", bank_id);
+		return retval;
+	}
+
+	for (unsigned int i = first; i <= last; i++) {
+		if (set)
+			protection &= ~BIT(i);
+		else
+			protection |= BIT(i);
+	}
+
+	/* Apply new option value */
+	return stm32l4_write_option(bank, stm32l4_info->flash_regs[wrp_prg_idx],
+			protection, 0xffffffff);
+}
+
+static int stm32l4_protect_same_bank_l4(struct flash_bank *bank, enum stm32_bank_id bank_id, int set,
 		unsigned int first, unsigned int last)
 {
 	unsigned int i;
@@ -1585,10 +1856,23 @@ static int stm32l4_protect_same_bank(struct flash_bank *bank, enum stm32_bank_id
 	return stm32l4_write_all_wrpxy(bank, wrpxy, n_wrp);
 }
 
+static int stm32l4_protect_same_bank(struct flash_bank *bank, enum stm32_bank_id bank_id, int set,
+		unsigned int first, unsigned int last)
+{
+	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
+	if (stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS) {
+		return stm32l4_protect_same_bank_h5(bank, bank_id, set, first, last);
+	} else {
+		return stm32l4_protect_same_bank_l4(bank, bank_id, set, first, last);
+	}
+}
+
 static int stm32l4_protect(struct flash_bank *bank, int set, unsigned int first, unsigned int last)
 {
 	struct target *target = bank->target;
 	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
+	unsigned int bank1_sectors = stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS ?
+		stm32l4_info->bank1_prot_blocks : stm32l4_info->bank1_sectors;
 
 	if (stm32l4_is_otp(bank)) {
 		LOG_ERROR("cannot protect/unprotect OTP memory");
@@ -1606,16 +1890,16 @@ static int stm32l4_protect(struct flash_bank *bank, int set, unsigned int first,
 		return ret;
 
 	/* the requested sectors could be located into bank1 and/or bank2 */
-	if (last < stm32l4_info->bank1_sectors) {
+	if (last < bank1_sectors) {
 		return stm32l4_protect_same_bank(bank, STM32_BANK1, set, first, last);
-	} else if (first >= stm32l4_info->bank1_sectors) {
+	} else if (first >= bank1_sectors) {
 		return stm32l4_protect_same_bank(bank, STM32_BANK2, set, first, last);
 	} else {
-		ret = stm32l4_protect_same_bank(bank, STM32_BANK1, set, first, stm32l4_info->bank1_sectors - 1);
+		ret = stm32l4_protect_same_bank(bank, STM32_BANK1, set, first, bank1_sectors - 1);
 		if (ret != ERROR_OK)
 			return ret;
 
-		return stm32l4_protect_same_bank(bank, STM32_BANK2, set, stm32l4_info->bank1_sectors, last);
+		return stm32l4_protect_same_bank(bank, STM32_BANK2, set, bank1_sectors, last);
 	}
 }
 
@@ -1758,13 +2042,12 @@ static int stm32l4_write_block_without_loader(struct flash_bank *bank, const uin
 	int retval = ERROR_OK;
 
 	/* wait for BSY bit */
-	retval = stm32l4_wait_status_busy(bank, FLASH_WRITE_TIMEOUT);
+	retval = stm32l4_wait_status_prev_op(bank, FLASH_WRITE_TIMEOUT);
 	if (retval != ERROR_OK)
 		return retval;
 
 	/* set PG in FLASH_CR */
-	retval = stm32l4_write_flash_reg_by_index(bank, STM32_FLASH_CR_INDEX,
-			stm32l4_info->cr_pg_mask);
+	retval = stm32l4_write_flash_reg_by_index(bank, STM32_FLASH_CR_INDEX, stm32l4_info->cr_pg_mask);
 	if (retval != ERROR_OK)
 		return retval;
 
@@ -1855,7 +2138,7 @@ static int stm32l4_write(struct flash_bank *bank, const uint8_t *buffer,
 	if (retval != ERROR_OK)
 		return retval;
 
-	if (stm32l4_info->tzen && (stm32l4_info->rdp == RDP_LEVEL_0)) {
+	if (stm32l4_info->tzen && (stm32l4_info->rdp == RDP_LEVEL_0 || stm32l4_info->pstate == PSTATE_OPEN)) {
 		/* set all FLASH pages as secure */
 		retval = stm32l4_set_secbb(bank, FLASH_SECBB_SECURE);
 		if (retval != ERROR_OK) {
@@ -1869,7 +2152,7 @@ static int stm32l4_write(struct flash_bank *bank, const uint8_t *buffer,
 	if (retval != ERROR_OK)
 		goto err_lock;
 
-	retval = stm32l4_wait_status_busy(bank, FLASH_WRITE_TIMEOUT);
+	retval = stm32l4_wait_status_prev_op(bank, FLASH_WRITE_TIMEOUT);
 	if (retval != ERROR_OK)
 		goto err_lock;
 
@@ -1877,7 +2160,8 @@ static int stm32l4_write(struct flash_bank *bank, const uint8_t *buffer,
 	 * the debug is possible only in non-secure state.
 	 * Thus means the flashloader will run in non-secure mode,
 	 * and the workarea need to be in non-secure RAM */
-	if (stm32l4_info->tzen && (stm32l4_info->rdp == RDP_LEVEL_0_5))
+	if (stm32l4_info->tzen && (stm32l4_info->rdp == RDP_LEVEL_0_5 ||
+			(stm32l4_info->pstate != PSTATE_OPEN && stm32l4_info->pstate != 0)))
 		LOG_WARNING("RDP = 0x55, the work-area should be in non-secure RAM (check SAU partitioning)");
 
 	/* first try to write using the loader, for better performance */
@@ -1895,7 +2179,7 @@ err_lock:
 	retval2 = stm32l4_write_flash_reg_by_index(bank, stm32l4_get_flash_cr_with_lock_index(bank),
 			stm32l4_info->cr_lock_mask);
 
-	if (stm32l4_info->tzen && (stm32l4_info->rdp == RDP_LEVEL_0)) {
+	if (stm32l4_info->tzen && (stm32l4_info->rdp == RDP_LEVEL_0 || stm32l4_info->pstate == PSTATE_OPEN)) {
 		/* restore all FLASH pages as non-secure */
 		int retval3 = stm32l4_set_secbb(bank, FLASH_SECBB_NON_SECURE);
 		if (retval3 != ERROR_OK)
@@ -1915,7 +2199,7 @@ static int stm32l4_read_idcode(struct flash_bank *bank, uint32_t *id)
 	struct target *target = bank->target;
 
 	/* try reading possible IDCODE registers, in the following order */
-	uint32_t dbgmcu_idcode[] = {DBGMCU_IDCODE_L4_G4, DBGMCU_IDCODE_L5, DBGMCU_IDCODE_G0};
+	uint32_t dbgmcu_idcode[] = {DBGMCU_IDCODE_L4_G4, DBGMCU_IDCODE_L5, DBGMCU_IDCODE_H5, DBGMCU_IDCODE_G0};
 
 	for (unsigned int i = 0; i < ARRAY_SIZE(dbgmcu_idcode); i++) {
 		retval = target_read_u32(target, dbgmcu_idcode[i], id);
@@ -2032,12 +2316,25 @@ static int stm32l4_probe(struct flash_bank *bank)
 	stm32l4_info->cr_bker_mask = FLASH_BKER;
 	stm32l4_info->sr_bsy_mask = FLASH_BSY;
 	stm32l4_info->cr_pg_mask = FLASH_PG;
-	stm32l4_info->cr_lock_mask = FLASH_LOCK;
-	stm32l4_info->sr_error = FLASH_ERROR;
 	stm32l4_info->sr_wrperr_mask = FLASH_WRPERR;
+	stm32l4_info->sr_error = FLASH_ERROR;
+	stm32l4_info->cr_lock_mask = FLASH_LOCK;
 	stm32l4_info->status_clear_index = STM32_FLASH_SR_INDEX;
 	stm32l4_info->erase_cmd = FLASH_PER | FLASH_STRT;
 	stm32l4_info->sector_shift = FLASH_PAGE_SHIFT;
+
+	/* H5 specific values */
+	if (part_info->flags & F_HAS_H5_FLASH_REGS) {
+		stm32l4_info->cr_bker_mask = FLASH_BKSEL;
+		stm32l4_info->sr_bsy_mask = FLASH_BSY_H5;
+		stm32l4_info->cr_pg_mask = FLASH_PG_H5;
+		stm32l4_info->sr_wrperr_mask = FLASH_WRPERR_H5;
+		stm32l4_info->sr_error = FLASH_ERROR_H5;
+		stm32l4_info->cr_lock_mask = FLASH_LOCK_H5;
+		stm32l4_info->status_clear_index = STM32_FLASH_CCR_INDEX;
+		stm32l4_info->erase_cmd = FLASH_SER | FLASH_STRT_H5;
+		stm32l4_info->sector_shift = FLASH_SNB_POS;
+	}
 
 	/* Set flash write alignment boundaries.
 	 * Ask the flash infrastructure to ensure required alignment */
@@ -2047,21 +2344,40 @@ static int stm32l4_probe(struct flash_bank *bank)
 	/* Initialize the flash registers layout */
 	if (part_info->flags & F_HAS_L5_FLASH_REGS)
 		stm32l4_info->flash_regs = stm32l5_ns_flash_regs;
+	else if (part_info->flags & F_HAS_H5_FLASH_REGS)
+		stm32l4_info->flash_regs = stm32h5_ns_flash_regs;
 	else
 		stm32l4_info->flash_regs = stm32l4_flash_regs;
 
 	/* read flash option register */
-	retval = stm32l4_read_flash_reg_by_index(bank, STM32_FLASH_OPTR_INDEX, &stm32l4_info->optr);
-	if (retval != ERROR_OK)
-		return retval;
+	if (part_info->flags & F_HAS_H5_FLASH_REGS) {
+		retval = stm32l4_read_flash_reg_by_index(bank, STM32_FLASH_OPTSR_CUR_INDEX,
+				&stm32l4_info->optsr_cur);
+		if (retval != ERROR_OK)
+			return retval;
 
-	stm32l4_sync_rdp_tzen(bank);
+		retval = stm32l4_read_flash_reg_by_index(bank, STM32_FLASH_OPTSR2_CUR_INDEX,
+				&stm32l4_info->optsr2_cur);
+		if (retval != ERROR_OK)
+			return retval;
+
+		stm32h5_sync_product_state(bank);
+	} else {
+		retval = stm32l4_read_flash_reg_by_index(bank, STM32_FLASH_OPTR_INDEX,
+			&stm32l4_info->optr);
+		if (retval != ERROR_OK)
+			return retval;
+		stm32l4_sync_rdp_tzen(bank);
+	}
 
 	/* for devices with TrustZone, use flash secure registers when TZEN=1 and RDP is LEVEL_0 */
-	if (stm32l4_info->tzen && (stm32l4_info->rdp == RDP_LEVEL_0)) {
+	if (stm32l4_info->tzen && (stm32l4_info->rdp == RDP_LEVEL_0 || stm32l4_info->pstate == PSTATE_OPEN)) {
 		if (part_info->flags & F_HAS_L5_FLASH_REGS) {
 			stm32l4_info->flash_regs_base |= STM32L5_REGS_SEC_OFFSET;
 			stm32l4_info->flash_regs = stm32l5_s_flash_regs;
+		} else if (part_info->flags & F_HAS_H5_FLASH_REGS) {
+			stm32l4_info->flash_regs_base |= STM32L5_REGS_SEC_OFFSET;
+			stm32l4_info->flash_regs = stm32h5_s_flash_regs;
 		} else {
 			LOG_ERROR("BUG: device supported incomplete");
 			return ERROR_NOT_IMPLEMENTED;
@@ -2073,9 +2389,13 @@ static int stm32l4_probe(struct flash_bank *bank)
 				stm32l4_info->tzen,
 				stm32l4_info->tzen ? "enabled" : "disabled");
 
-	LOG_INFO("RDP level %s (0x%02X)",
-			stm32l4_info->rdp == RDP_LEVEL_0 ? "0" : stm32l4_info->rdp == RDP_LEVEL_0_5 ? "0.5" : "1",
-			stm32l4_info->rdp);
+	if (part_info->flags & F_HAS_H5_FLASH_REGS)
+		LOG_INFO("Product State = 0x%02X : '%s'",
+			stm32l4_info->pstate, stm32h5_product_state_str(stm32l4_info->pstate));
+	else
+		LOG_INFO("RDP level %s (0x%02X)",
+				stm32l4_info->rdp == RDP_LEVEL_0 ? "0" : stm32l4_info->rdp == RDP_LEVEL_0_5 ? "0.5" : "1",
+				stm32l4_info->rdp);
 
 	if (stm32l4_is_otp(bank)) {
 		bank->size = part_info->otp_size;
@@ -2302,6 +2622,13 @@ static int stm32l4_probe(struct flash_bank *bank)
 			stm32l4_info->bank1_sectors = num_pages / 2;
 		}
 		break;
+	case DEVID_STM32H52_H53XX:
+		/* dual bank flash */
+		page_size_kb = 8;
+		num_pages = flash_size_kb / page_size_kb;
+		stm32l4_info->dual_bank_mode = true;
+		stm32l4_info->bank1_sectors = num_pages / 2;
+		break;
 	case DEVID_STM32WB5XX:
 	case DEVID_STM32WB3XX:
 	case DEVID_STM32WBA2X:
@@ -2336,6 +2663,42 @@ static int stm32l4_probe(struct flash_bank *bank)
 	}
 
 	LOG_INFO("flash mode : %s-bank", stm32l4_info->dual_bank_mode ? "dual" : "single");
+
+	/* setup protection blocks */
+	if (stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS) {
+		free(bank->sectors);
+		bank->size = flash_size_kb * 1024;
+		bank->num_sectors = num_pages;
+		bank->sectors = alloc_block_array(0, page_size_kb * 1024, bank->num_sectors);
+
+		if (!bank->sectors) {
+			LOG_ERROR("failed to allocate bank sectors");
+			return ERROR_FAIL;
+		}
+
+		/* setup protection blocks */
+		stm32l4_info->bank1_prot_blocks = stm32l4_info->bank1_sectors;
+		const uint32_t wpsn = part_info->wps_group_size;
+		assert(bank->num_sectors % wpsn == 0);
+
+		bank->num_prot_blocks = bank->num_sectors / wpsn;
+		assert(bank->num_prot_blocks > 0);
+
+		stm32l4_info->bank1_prot_blocks = bank->num_prot_blocks / 2;
+
+		free(bank->prot_blocks);
+
+		bank->prot_blocks = alloc_block_array(0, page_size_kb * wpsn * 1024,
+				bank->num_prot_blocks);
+
+		if (!bank->prot_blocks) {
+			LOG_ERROR("failed to allocate bank prot_blocks");
+			return ERROR_FAIL;
+		}
+
+		stm32l4_info->probed = true;
+		return ERROR_OK;
+	}
 
 	const int gap_size_kb = stm32l4_info->hole_sectors * page_size_kb;
 
@@ -2392,26 +2755,42 @@ static int stm32l4_auto_probe(struct flash_bank *bank)
 {
 	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
 	if (stm32l4_info->probed) {
-		uint32_t optr_cur;
+		if (stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS) {
+			uint32_t optsr_cur, optsr2_cur;
 
-		/* save flash_regs_base */
-		uint32_t saved_flash_regs_base = stm32l4_info->flash_regs_base;
+			/* Read both option registers before deciding whether to re-probe. */
+			int retval = stm32l4_read_flash_reg_by_index(bank, STM32_FLASH_OPTSR_CUR_INDEX, &optsr_cur);
+			if (retval != ERROR_OK)
+				return retval;
 
-		/* for devices with TrustZone, use NS flash registers to read OPTR */
-		if (stm32l4_info->part_info->flags & F_HAS_L5_FLASH_REGS)
-			stm32l4_info->flash_regs_base &= ~STM32L5_REGS_SEC_OFFSET;
+			retval = stm32l4_read_flash_reg_by_index(bank, STM32_FLASH_OPTSR2_CUR_INDEX, &optsr2_cur);
+			if (retval != ERROR_OK)
+				return retval;
 
-		/* read flash option register and re-probe if optr value is changed */
-		int retval = stm32l4_read_flash_reg_by_index(bank, STM32_FLASH_OPTR_INDEX, &optr_cur);
+			if (stm32l4_info->optsr_cur == optsr_cur && stm32l4_info->optsr2_cur == optsr2_cur)
+				return ERROR_OK;
+		} else {
+			uint32_t optr_cur;
 
-		/* restore saved flash_regs_base */
-		stm32l4_info->flash_regs_base = saved_flash_regs_base;
+			/* save flash_regs_base */
+			uint32_t saved_flash_regs_base = stm32l4_info->flash_regs_base;
 
-		if (retval != ERROR_OK)
-			return retval;
+			/* for devices with TrustZone, use NS flash registers to read OPTR */
+			if (stm32l4_info->part_info->flags & F_HAS_L5_FLASH_REGS)
+				stm32l4_info->flash_regs_base &= ~STM32L5_REGS_SEC_OFFSET;
 
-		if (stm32l4_info->optr == optr_cur)
-			return ERROR_OK;
+			/* read flash option register and re-probe if optr value is changed */
+			int retval = stm32l4_read_flash_reg_by_index(bank, STM32_FLASH_OPTR_INDEX, &optr_cur);
+
+			/* restore saved flash_regs_base */
+			stm32l4_info->flash_regs_base = saved_flash_regs_base;
+
+			if (retval != ERROR_OK)
+				return retval;
+
+			if (stm32l4_info->optr == optr_cur)
+				return ERROR_OK;
+		}
 	}
 
 	return stm32l4_probe(bank);
@@ -2451,12 +2830,20 @@ static int stm32l4_mass_erase(struct flash_bank *bank)
 	if (stm32l4_info->part_info->flags & F_HAS_DUAL_BANK)
 		action |= FLASH_MER2;
 
+	uint32_t erase_flags;
+	if (stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS) {
+		erase_flags = FLASH_STRT_H5;
+		action = FLASH_MER2;
+	} else {
+		erase_flags = FLASH_STRT;
+	}
+
 	if (target->state != TARGET_HALTED) {
 		LOG_ERROR("Target not halted");
 		return ERROR_TARGET_NOT_HALTED;
 	}
 
-	if (stm32l4_info->tzen && (stm32l4_info->rdp == RDP_LEVEL_0)) {
+	if (stm32l4_info->tzen && (stm32l4_info->rdp == RDP_LEVEL_0 || stm32l4_info->pstate == PSTATE_OPEN)) {
 		/* set all FLASH pages as secure */
 		retval = stm32l4_set_secbb(bank, FLASH_SECBB_SECURE);
 		if (retval != ERROR_OK) {
@@ -2471,7 +2858,7 @@ static int stm32l4_mass_erase(struct flash_bank *bank)
 		goto err_lock;
 
 	/* mass erase flash memory */
-	retval = stm32l4_wait_status_busy(bank, FLASH_ERASE_TIMEOUT / 10);
+	retval = stm32l4_wait_status_prev_op(bank, FLASH_ERASE_TIMEOUT / 10);
 	if (retval != ERROR_OK)
 		goto err_lock;
 
@@ -2479,7 +2866,7 @@ static int stm32l4_mass_erase(struct flash_bank *bank)
 	if (retval != ERROR_OK)
 		goto err_lock;
 
-	retval = stm32l4_write_flash_reg_by_index(bank, STM32_FLASH_CR_INDEX, action | FLASH_STRT);
+	retval = stm32l4_write_flash_reg_by_index(bank, STM32_FLASH_CR_INDEX, action | erase_flags);
 	if (retval != ERROR_OK)
 		goto err_lock;
 
@@ -2489,7 +2876,7 @@ err_lock:
 	retval2 = stm32l4_write_flash_reg_by_index(bank, stm32l4_get_flash_cr_with_lock_index(bank),
 			stm32l4_info->cr_lock_mask);
 
-	if (stm32l4_info->tzen && (stm32l4_info->rdp == RDP_LEVEL_0)) {
+	if (stm32l4_info->tzen && (stm32l4_info->rdp == RDP_LEVEL_0 || stm32l4_info->pstate == PSTATE_OPEN)) {
 		/* restore all FLASH pages as non-secure */
 		int retval3 = stm32l4_set_secbb(bank, FLASH_SECBB_NON_SECURE);
 		if (retval3 != ERROR_OK)
@@ -2569,7 +2956,7 @@ COMMAND_HANDLER(stm32l4_handle_option_write_command)
 
 	if (retval == ERROR_OK) {
 		command_print(CMD, "%s Option written.\n"
-					"INFO: a reset or power cycle is required "
+					"INFO: a reset or power cycle may be required "
 					"for the new settings to take effect", bank->driver->name);
 	} else {
 		command_print(CMD, "Failed to write %s option", bank->driver->name);
@@ -2590,19 +2977,33 @@ COMMAND_HANDLER(stm32l4_handle_trustzone_command)
 
 	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
 	if (!(stm32l4_info->part_info->flags & F_HAS_TZ)) {
-		LOG_ERROR("This device does not have a TrustZone");
+		command_print(CMD, "This device does not have a TrustZone");
 		return ERROR_FAIL;
 	}
 
-	retval = stm32l4_read_flash_reg_by_index(bank, STM32_FLASH_OPTR_INDEX, &stm32l4_info->optr);
-	if (retval != ERROR_OK)
-		return retval;
+	if (stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS) {
+		retval = stm32l4_read_flash_reg_by_index(bank, STM32_FLASH_OPTSR_CUR_INDEX,
+				&stm32l4_info->optsr_cur);
+		if (retval != ERROR_OK)
+			return retval;
 
-	stm32l4_sync_rdp_tzen(bank);
+		retval = stm32l4_read_flash_reg_by_index(bank, STM32_FLASH_OPTSR2_CUR_INDEX,
+				&stm32l4_info->optsr2_cur);
+		if (retval != ERROR_OK)
+			return retval;
+
+		stm32h5_sync_product_state(bank);
+	} else {
+		retval = stm32l4_read_flash_reg_by_index(bank, STM32_FLASH_OPTR_INDEX,
+			&stm32l4_info->optr);
+		if (retval != ERROR_OK)
+			return retval;
+		stm32l4_sync_rdp_tzen(bank);
+	}
 
 	if (CMD_ARGC == 1) {
 		/* only display the TZEN value */
-		LOG_INFO("Global TrustZone Security is %s", stm32l4_info->tzen ? "enabled" : "disabled");
+		command_print(CMD, "Global TrustZone Security is %s", stm32l4_info->tzen ? "enabled" : "disabled");
 		return ERROR_OK;
 	}
 
@@ -2610,27 +3011,48 @@ COMMAND_HANDLER(stm32l4_handle_trustzone_command)
 	COMMAND_PARSE_ENABLE(CMD_ARGV[1], new_tzen);
 
 	if (new_tzen == stm32l4_info->tzen) {
-		LOG_INFO("The requested TZEN is already programmed");
+		command_print(CMD, "The requested TZEN is already programmed");
 		return ERROR_OK;
 	}
 
 	if (new_tzen) {
-		if (stm32l4_info->rdp != RDP_LEVEL_0) {
-			LOG_ERROR("TZEN can be set only when RDP level is 0");
-			return ERROR_FAIL;
+		if (stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS) {
+			if (stm32l4_info->pstate != PSTATE_OPEN) {
+				command_print(CMD, "TZEN can be set only when product state is Open");
+				return ERROR_FAIL;
+			}
+			return stm32l4_write_option(bank, stm32l4_info->flash_regs[STM32_FLASH_OPTSR2_PRG_INDEX],
+					TZEN_ENABLED << FLASH_TZEN_POS, FLASH_TZEN_MASK << FLASH_TZEN_POS);
+		} else {
+			if (stm32l4_info->rdp != RDP_LEVEL_0) {
+				command_print(CMD, "TZEN can be set only when RDP level is 0");
+				return ERROR_FAIL;
+			}
+			retval = stm32l4_write_option(bank, stm32l4_info->flash_regs[STM32_FLASH_OPTR_INDEX],
+					FLASH_TZEN, FLASH_TZEN);
 		}
-		retval = stm32l4_write_option(bank, stm32l4_info->flash_regs[STM32_FLASH_OPTR_INDEX],
-				FLASH_TZEN, FLASH_TZEN);
 	} else {
-		/* Deactivation of TZEN (from 1 to 0) is only possible when the RDP is
-		 * changing to level 0 (from level 1 to level 0 or from level 0.5 to level 0). */
-		if (stm32l4_info->rdp != RDP_LEVEL_1 && stm32l4_info->rdp != RDP_LEVEL_0_5) {
-			LOG_ERROR("Deactivation of TZEN is only possible when the RDP is changing to level 0");
-			return ERROR_FAIL;
-		}
+		if (stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS) {
+			if (stm32l4_info->pstate != PSTATE_OPEN && stm32l4_info->pstate != PSTATE_IROT_PROVISIONED &&
+					stm32l4_info->pstate != PSTATE_PROVISIONING) {
+				command_print(CMD, "Deactivation of TZEN is only possible when the product state "
+						"is open or provisioning");
+				return ERROR_FAIL;
+			}
 
-		retval = stm32l4_write_option(bank, stm32l4_info->flash_regs[STM32_FLASH_OPTR_INDEX],
-				RDP_LEVEL_0, FLASH_RDP_MASK | FLASH_TZEN);
+			return stm32l4_write_option(bank, stm32l4_info->flash_regs[STM32_FLASH_OPTSR2_PRG_INDEX],
+					TZEN_DISABLED << FLASH_TZEN_POS, FLASH_TZEN_MASK << FLASH_TZEN_POS);
+		} else {
+			/* Deactivation of TZEN (from 1 to 0) is only possible when the RDP is
+			* changing to level 0 (from level 1 to level 0 or from level 0.5 to level 0). */
+			if (stm32l4_info->rdp != RDP_LEVEL_1 && stm32l4_info->rdp != RDP_LEVEL_0_5) {
+				command_print(CMD, "Deactivation of TZEN is only possible when the RDP is changing to level 0");
+				return ERROR_FAIL;
+			}
+
+			retval = stm32l4_write_option(bank, stm32l4_info->flash_regs[STM32_FLASH_OPTR_INDEX],
+					RDP_LEVEL_0, FLASH_RDP_MASK | FLASH_TZEN);
+		}
 	}
 
 	if (retval != ERROR_OK)
@@ -2648,6 +3070,13 @@ COMMAND_HANDLER(stm32l4_handle_option_load_command)
 	int retval = CALL_COMMAND_HANDLER(flash_command_get_bank, 0, &bank);
 	if (retval != ERROR_OK)
 		return retval;
+
+	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
+
+	if (stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS) {
+		command_print(CMD, "option load is not available for %s devices", stm32l4_info->part_info->device_str);
+		return ERROR_FLASH_OPER_UNSUPPORTED;
+	}
 
 	retval = stm32l4_perform_obl_launch(bank);
 	if (retval != ERROR_OK) {
@@ -2673,20 +3102,25 @@ COMMAND_HANDLER(stm32l4_handle_lock_command)
 	if (retval != ERROR_OK)
 		return retval;
 
+	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
+	if (stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS) {
+		command_print(CMD, "unsupported operation for %s devices", stm32l4_info->part_info->device_str);
+		return ERROR_FLASH_OPER_UNSUPPORTED;
+	}
+
 	if (stm32l4_is_otp(bank)) {
-		LOG_ERROR("cannot lock/unlock OTP memory");
+		command_print(CMD, "cannot lock/unlock OTP memory");
 		return ERROR_FLASH_OPER_UNSUPPORTED;
 	}
 
 	target = bank->target;
 
 	if (target->state != TARGET_HALTED) {
-		LOG_ERROR("Target not halted");
+		command_print(CMD, "Target not halted");
 		return ERROR_TARGET_NOT_HALTED;
 	}
 
 	/* set readout protection level 1 by erasing the RDP option byte */
-	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
 	if (stm32l4_write_option(bank, stm32l4_info->flash_regs[STM32_FLASH_OPTR_INDEX],
 			RDP_LEVEL_1, FLASH_RDP_MASK) != ERROR_OK) {
 		command_print(CMD, "%s failed to lock device", bank->driver->name);
@@ -2708,19 +3142,24 @@ COMMAND_HANDLER(stm32l4_handle_unlock_command)
 	if (retval != ERROR_OK)
 		return retval;
 
+	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
+	if (stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS) {
+		command_print(CMD, "unsupported operation for %s devices", stm32l4_info->part_info->device_str);
+		return ERROR_FLASH_OPER_UNSUPPORTED;
+	}
+
 	if (stm32l4_is_otp(bank)) {
-		LOG_ERROR("cannot lock/unlock OTP memory");
+		command_print(CMD, "cannot lock/unlock OTP memory");
 		return ERROR_FLASH_OPER_UNSUPPORTED;
 	}
 
 	target = bank->target;
 
 	if (target->state != TARGET_HALTED) {
-		LOG_ERROR("Target not halted");
+		command_print(CMD, "Target not halted");
 		return ERROR_TARGET_NOT_HALTED;
 	}
 
-	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
 	if (stm32l4_write_option(bank, stm32l4_info->flash_regs[STM32_FLASH_OPTR_INDEX],
 			RDP_LEVEL_0, FLASH_RDP_MASK) != ERROR_OK) {
 		command_print(CMD, "%s failed to unlock device", bank->driver->name);
@@ -2740,12 +3179,17 @@ COMMAND_HANDLER(stm32l4_handle_wrp_info_command)
 	if (retval != ERROR_OK)
 		return retval;
 
-	if (stm32l4_is_otp(bank)) {
-		LOG_ERROR("OTP memory does not have write protection areas");
+	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
+	if (stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS) {
+		command_print(CMD, "unsupported operation for %s devices", stm32l4_info->part_info->device_str);
 		return ERROR_FLASH_OPER_UNSUPPORTED;
 	}
 
-	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
+	if (stm32l4_is_otp(bank)) {
+		command_print(CMD, "OTP memory does not have write protection areas");
+		return ERROR_FLASH_OPER_UNSUPPORTED;
+	}
+
 	enum stm32_bank_id dev_bank_id = STM32_ALL_BANKS;
 	if (CMD_ARGC == 2) {
 		if (strcmp(CMD_ARGV[1], "bank1") == 0)
@@ -2758,10 +3202,10 @@ COMMAND_HANDLER(stm32l4_handle_wrp_info_command)
 
 	if (dev_bank_id == STM32_BANK2) {
 		if (!(stm32l4_info->part_info->flags & F_HAS_DUAL_BANK)) {
-			LOG_ERROR("this device has no second bank");
+			command_print(CMD, "this device has no second bank");
 			return ERROR_FAIL;
 		} else if (!stm32l4_info->dual_bank_mode) {
-			LOG_ERROR("this device is configured in single bank mode");
+			command_print(CMD, "this device is configured in single bank mode");
 			return ERROR_FAIL;
 		}
 	}
@@ -2829,6 +3273,227 @@ COMMAND_HANDLER(stm32l4_handle_otp_command)
 	return ERROR_OK;
 }
 
+static int stm32l4x_crc32_be_word_data(uint32_t seed, const uint8_t *data,
+		size_t data_len, uint32_t *crc)
+{
+	if (data_len % sizeof(uint32_t))
+		return ERROR_FAIL;
+
+	uint8_t reversed[256];
+	while (data_len) {
+		size_t chunk = MIN(data_len, sizeof(reversed));
+		for (size_t i = 0; i < chunk; i += sizeof(uint32_t)) {
+			reversed[i] = data[i + 3];
+			reversed[i + 1] = data[i + 2];
+			reversed[i + 2] = data[i + 1];
+			reversed[i + 3] = data[i];
+		}
+
+		int retval = crc32_be(seed, reversed, chunk, &seed);
+		if (retval != ERROR_OK)
+			return retval;
+
+		data += chunk;
+		data_len -= chunk;
+	}
+
+	*crc = seed;
+	return ERROR_OK;
+}
+
+COMMAND_HANDLER(stm32l4x_write_obk)
+{
+	if (CMD_ARGC < 2)
+		return ERROR_COMMAND_SYNTAX_ERROR;
+
+	struct flash_bank *bank;
+	int retval = CALL_COMMAND_HANDLER(flash_command_get_bank, 0, &bank);
+	if (retval != ERROR_OK)
+		return retval;
+	struct target *target = bank->target;
+	struct armv7m_algorithm armv7m_info = {
+		.common_magic = ARMV7M_COMMON_MAGIC,
+		.core_mode = ARM_MODE_THREAD
+	};
+	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
+
+	if (!(stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS)) {
+		command_print(CMD, "write_obk is only available for STM32H5 devices");
+		return ERROR_FLASH_OPER_UNSUPPORTED;
+	}
+
+	if (target->state != TARGET_HALTED) {
+		command_print(CMD, "Target not halted");
+		return ERROR_TARGET_NOT_HALTED;
+	}
+
+	if (stm32l4_info->pstate != PSTATE_PROVISIONING) {
+		command_print(CMD, "write_obk requires the product state to be 'Provisionning'");
+		return ERROR_FLASH_OPER_UNSUPPORTED;
+	}
+
+	/* open file in binary mode */
+	FILE *fp = fopen(CMD_ARGV[1], "rb");
+	if (!fp) {
+		command_print(CMD, "Error opening file\n");
+		return ERROR_FAIL;
+	}
+
+	/* read 12 bytes from file into buffer */
+	uint32_t buffer[3];
+	if (fread(buffer, sizeof(uint32_t), 3, fp) != 3) {
+		command_print(CMD, "Error Reading Cert info");
+		return ERROR_FAIL;
+	}
+
+	if (!stm32l4_info->available_rm_addr) {
+		command_print(CMD, "You should enter an available ram addr using write_obk_options command");
+		return ERROR_FAIL;
+	}
+
+	if (!stm32l4_info->rss_lib_addr) {
+		command_print(CMD, "You should enter the addr of Rss_lib_privisioning function "
+				"using write_obk_options command");
+		return ERROR_FAIL;
+	}
+
+	struct rsslib_data_provisioning_conf pconf = {
+		.p_source = stm32l4_info->available_rm_addr + 0x18,
+		.p_destination = buffer[0], /* extract the first 32 bits into pDestination (OBK area) */
+		.size = buffer[1], /* extract the second 32 bits into Size (Size of data to be provisioned) */
+		.do_encryption = buffer[2] == 1 ? 0xF5F5A0AA : 0xCACA0AA0, /* extract the third 32 bits
+		(1 : do encryption else do not encrypt data) */
+		.crc = 0  /* will be computed later */
+	};
+
+	uint8_t *data = malloc(pconf.size);
+	if (!data) {
+		command_print(CMD, "failed to allocate data certification");
+		fclose(fp);
+		return ERROR_FAIL;
+	}
+
+	if (fread(data, 1, pconf.size, fp) != pconf.size) {
+		command_print(CMD, "Can't read certification data");
+		free(data);
+		fclose(fp);
+		return ERROR_FAIL;
+	}
+	fclose(fp); /* close the file */
+
+	uint8_t args_buffer[5 * sizeof(uint32_t)];
+	target_buffer_set_u32(target, args_buffer, pconf.p_source);
+	target_buffer_set_u32(target, args_buffer + 4, pconf.p_destination);
+	target_buffer_set_u32(target, args_buffer + 8, pconf.size);
+	target_buffer_set_u32(target, args_buffer + 12, pconf.do_encryption);
+
+	uint32_t crc;
+	retval = stm32l4x_crc32_be_word_data(0xFFFFFFFF, data, pconf.size, &crc);
+	if (retval != ERROR_OK) {
+		command_print(CMD, "Can't calculate certification data CRC");
+		free(data);
+		return retval;
+	}
+	retval = stm32l4x_crc32_be_word_data(crc,
+			args_buffer + sizeof(uint32_t), 3 * sizeof(uint32_t), &crc);
+	if (retval != ERROR_OK) {
+		command_print(CMD, "Can't calculate RSSLIB parameters CRC");
+		free(data);
+		return retval;
+	}
+	target_buffer_set_u32(target, args_buffer + 4 * sizeof(uint32_t), crc);
+
+	retval = target_write_buffer(target, pconf.p_source, pconf.size, data);
+	if (retval != ERROR_OK) {
+		command_print(CMD, "Can't write certification data in RAM");
+		free(data);
+		return retval;
+	}
+
+	const uint32_t return_addr = stm32l4_info->available_rm_addr;
+	retval = target_write_buffer(target, stm32l4_info->available_rm_addr + 0x4,
+				sizeof(args_buffer), args_buffer);
+	if (retval != ERROR_OK) {
+		command_print(CMD, "Can't write RSSLIB parameters in RAM");
+		free(data);
+		return retval;
+	}
+
+	/* write function parameters */
+	struct reg_param reg_params[3];
+	init_reg_param(&reg_params[0], "r0", 32, PARAM_IN_OUT);
+	init_reg_param(&reg_params[1], "r1", 32, PARAM_OUT);
+	init_reg_param(&reg_params[2], "lr", 32, PARAM_OUT);
+	buf_set_u32(reg_params[2].value, 0, 32, return_addr | 0x1);
+
+	buf_set_u32(reg_params[0].value, 0, 32, stm32l4_info->available_rm_addr + 0x4);
+
+	breakpoint_add(target, return_addr, 2, BKPT_SOFT);
+	retval = target_start_algorithm(target,
+				0, NULL,
+				ARRAY_SIZE(reg_params), reg_params,
+				stm32l4_info->rss_lib_addr,
+				return_addr, &armv7m_info);
+	if (retval == ERROR_OK) {
+		alive_sleep(10);
+		retval = target_wait_algorithm(target,
+				0, NULL,
+				ARRAY_SIZE(reg_params), reg_params,
+				return_addr, 10000, &armv7m_info);
+	}
+	breakpoint_remove(target, return_addr);
+	if (retval != ERROR_OK) {
+		command_print(CMD, "Error running RSS_Lib_Provisioning function");
+		free(data);
+		destroy_reg_param(&reg_params[0]);
+		destroy_reg_param(&reg_params[1]);
+		destroy_reg_param(&reg_params[2]);
+		return retval;
+	}
+	uint32_t returned_res = buf_get_u32(reg_params[0].value, 0, 32);
+	LOG_DEBUG("RSSLIB_DataProvisioning returned 0x%" PRIx32 "", returned_res);
+	retval = returned_res == 0xEAEAEAEA ? ERROR_OK : ERROR_FAIL;
+
+	if (returned_res == 0xEAEAEAEA)
+		command_print(CMD, "RSSLIB_DataProvisioning executed successfully");
+	else if (returned_res == 0xF5F5E0E0)
+		command_print(CMD, " Error: provided RAM addr is not in SRAM3, "
+				"obk addr is not aligned on 16 bytes, "
+				"privisioned data does not fit within an OBKey section");
+	else
+		command_print(CMD, "Error executing RSS_Lib_Provisioning function");
+
+	/* free allocation */
+	free(data);
+	destroy_reg_param(&reg_params[0]);
+	destroy_reg_param(&reg_params[1]);
+	destroy_reg_param(&reg_params[2]);
+
+	return retval;
+}
+
+COMMAND_HANDLER(stm32l4x_write_obk_options)
+{
+	if (CMD_ARGC < 3)
+		return ERROR_COMMAND_SYNTAX_ERROR;
+
+	struct flash_bank *bank;
+	int retval = CALL_COMMAND_HANDLER(flash_command_get_bank, 0, &bank);
+	if (retval != ERROR_OK)
+		return retval;
+	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
+
+	if (!(stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS)) {
+		command_print(CMD, "write_obk_options is only available for STM32H5 devices");
+		return ERROR_FLASH_OPER_UNSUPPORTED;
+	}
+
+	COMMAND_PARSE_NUMBER(u32, CMD_ARGV[1], stm32l4_info->available_rm_addr);
+	COMMAND_PARSE_NUMBER(u32, CMD_ARGV[2], stm32l4_info->rss_lib_addr);
+
+	return ERROR_OK;
+}
+
 static const struct command_registration stm32l4_exec_command_handlers[] = {
 	{
 		.name = "lock",
@@ -2892,6 +3557,21 @@ static const struct command_registration stm32l4_exec_command_handlers[] = {
 		.mode = COMMAND_EXEC,
 		.usage = "<bank_id> <enable|disable|show>",
 		.help = "OTP (One Time Programmable) memory write enable/disable",
+	},
+	{
+		.name = "write_obk",
+		.handler = stm32l4x_write_obk,
+		.mode = COMMAND_EXEC,
+		.usage = "bank_id <path/to/cert>",
+		.help = "program data in OBKey-area",
+	},
+	{
+		.name = "write_obk_options",
+		.handler = stm32l4x_write_obk_options,
+		.mode = COMMAND_EXEC,
+		.usage = "bank_id RAM_addr RSSLIB_addr",
+		.help = "provide Available RAM address and RSSLIB DataProvisioning address"
+				" before write on obk area",
 	},
 	COMMAND_REGISTRATION_DONE
 };

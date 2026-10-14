@@ -34,9 +34,39 @@
 #define FLASH_OPTLOCK			BIT(30)
 #define FLASH_LOCK				BIT(31)
 
+/* FLASH_OPTCR register bits for H5 */
+#define FLASH_OPTLOCK_H5		BIT(0)
+#define FLASH_OPTSTRT_H5		BIT(1)
+
+/* FLASH_CR register bits for H5 */
+#define FLASH_LOCK_H5			BIT(0)
+#define FLASH_PG_H5				BIT(1)
+#define FLASH_SER				BIT(2)
+#define FLASH_BER				BIT(3)
+#define FLASH_STRT_H5			BIT(5)
+#define FLASH_SNB_POS			6
+#define FLASH_MER_H5			BIT(15)
+#define FLASH_BKSEL				BIT(31)
+
 /* FLASH_SR register bits */
 #define FLASH_BSY				BIT(16)
 #define FLASH_BSY2				BIT(17)
+
+/* FLASH_SR register bits H5 */
+#define FLASH_BSY_H5		BIT(0)
+#define FLASH_WBNE			BIT(1)
+#define FLASH_DBNE			BIT(3)
+#define FLASH_EOP_H5		BIT(16)
+#define FLASH_WRPERR_H5		BIT(17)
+#define FLASH_PGSERR_H5		BIT(18)
+#define FLASH_STRBERR		BIT(19)
+#define FLASH_INCERR		BIT(20)
+#define FLASH_OBKERR		BIT(21)
+#define FLASH_OBKWERR		BIT(22)
+#define FLASH_OPTCHANGERRR	BIT(23)
+
+#define FLASH_ERROR_H5 (FLASH_WRPERR_H5 | FLASH_PGSERR_H5 | FLASH_STRBERR | FLASH_INCERR | \
+		FLASH_OBKERR | FLASH_OBKWERR | FLASH_OPTCHANGERRR)
 
 /* Fast programming not used => related errors not used*/
 #define FLASH_PGSERR			BIT(7) /* Programming sequence error */
@@ -69,12 +99,25 @@
 #define FLASH_U5_DUALBANK		BIT(21)
 #define FLASH_TZEN				BIT(31)
 
+/* FLASH_OPTSR register bits */
+#define FLASH_PSTATE_POS	8
+#define FLASH_PSTATE_MASK	0xFF
+//#define FLASH_SWAP_BANK		BIT(31)
+
+/* FLASH_OPTSR2 register bits */
+#define FLASH_TZEN_POS		24
+#define FLASH_TZEN_MASK		0xFF
+
 /* FLASH_WRPxyR register bits */
 #define FLASH_WRPXYR_UNLOCK		BIT(31)
 
 /* FLASH secure block based bank 1/2 register offsets */
 #define FLASH_SECBB1(X) (0x80 + 4 * (X - 1))
 #define FLASH_SECBB2(X) (0xA0 + 4 * (X - 1))
+
+/* FLASH secure block based bank 1/2 register offsets for H5 */
+#define FLASH_SECBB1_H5(X) (0xA0 + 4 * ((X) - 1))
+#define FLASH_SECBB2_H5(X) (0x1A0 + 4 * ((X) - 1))
 
 #define FLASH_SECBB_SECURE      0xFFFFFFFF
 #define FLASH_SECBB_NON_SECURE  0
@@ -83,6 +126,7 @@
 #define DBGMCU_IDCODE_G0		0x40015800
 #define DBGMCU_IDCODE_L4_G4		0xE0042000
 #define DBGMCU_IDCODE_L5		0xE0044000
+#define DBGMCU_IDCODE_H5		0x44024000
 #define UID64_DEVNUM			0x1FFF7580
 #define UID64_IDS				0x1FFF7584
 #define UID64_IDS_STM32WL		0x0080E115
@@ -111,6 +155,7 @@
 #define DEVID_STM32L4P_L4QXX	0x471
 #define DEVID_STM32L55_L56XX	0x472
 #define DEVID_STM32U5F_U5GXX	0x476
+#define DEVID_STM32H52_H53XX    0x478
 #define DEVID_STM32G49_G4AXX	0x479
 #define DEVID_STM32U59_U5AXX	0x481
 #define DEVID_STM32U57_U58XX	0x482

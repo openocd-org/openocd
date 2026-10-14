@@ -8987,7 +8987,7 @@ The @var{num} parameter is a value shown by @command{flash banks}.
 @end deffn
 
 @deffn {Flash Driver} {stm32l4x}
-All members of the STM32 C0, G0, G4, L4, L4+, L5, U0, U5, WB, WBA and WL
+All members of the STM32 C0, G0, G4, H5, L4, L4+, L5, U0, U5, WB, WBA and WL
 microcontroller families from STMicroelectronics include internal flash
 and use ARM Cortex-M0+, M4 and M33 cores.
 The driver automatically recognizes a number of these chips using
@@ -9023,14 +9023,18 @@ Some stm32l4x-specific commands are defined:
 Locks the entire stm32 device.
 The @var{num} parameter is a value shown by @command{flash banks}.
 
-@emph{Note:} To apply the protection change immediately, use @command{stm32l4x option_load}.
+@emph{Note:} This command is not supported on STM32H5 devices.
+On supported devices, use @command{stm32l4x option_load} to apply the protection
+change immediately.
 @end deffn
 
 @deffn {Command} {stm32l4x unlock} num
 Unlocks the entire stm32 device.
 The @var{num} parameter is a value shown by @command{flash banks}.
 
-@emph{Note:} To apply the protection change immediately, use @command{stm32l4x option_load}.
+@emph{Note:} This command is not supported on STM32H5 devices.
+On supported devices, use @command{stm32l4x option_load} to apply the protection
+change immediately.
 @end deffn
 
 @deffn {Command} {stm32l4x mass_erase} num
@@ -9059,7 +9063,8 @@ The @var{num} parameter is a value shown by @command{flash banks}, @var{reg_offs
 is the register offset of the Option byte to write, and @var{reg_mask} is the mask
 to apply when writing the register (only bits with a '1' will be touched).
 
-@emph{Note:} To apply the option bytes change immediately, use @command{stm32l4x option_load}.
+@emph{Note:} The written option value is readable by @command{stm32l4x option_read} immediately after programming.
+Reset the device or power-cycle it to apply the changed option to the device hardware.
 
 For example to write the WRP1AR option bytes:
 @example
@@ -9088,6 +9093,9 @@ write protected areas in a specific @var{device_bank}
 @deffn {Command} {stm32l4x option_load} num
 Forces a re-load of the option byte registers. Will cause a system reset of the device.
 The @var{num} parameter is a value shown by @command{flash banks}.
+
+@emph{Note:} This command is not supported on STM32H5 devices.
+See @command{stm32l4x option_write} for applying option byte changes on STM32H5.
 @end deffn
 
 @deffn Command {stm32l4x trustzone} num [@option{enable} | @option{disable}]
@@ -9095,7 +9103,47 @@ Enables or disables Global TrustZone Security, using the TZEN option bit.
 If neither @option{enabled} nor @option{disable} are specified, the command will display
 the TrustZone status.
 @emph{Note:} This command works only with devices with TrustZone, eg. STM32L5.
-@emph{Note:} This command will perform an OBL_Launch after modifying the TZEN.
+
+@emph{Note:} On devices other than STM32H5, this command performs an OBL_Launch
+after modifying TZEN.
+On STM32H5 devices, it only programs the TZEN option bytes and does not reset
+the device.  The new setting takes effect when the option bytes are reloaded by
+the reset or power cycle required by the device reference manual.
+See @command{stm32l4x option_write} for the STM32H5 reset procedure.
+@end deffn
+
+@deffn {Command} {stm32l4x write_obk_options} num ram_addr rsslib_addr
+Provide the base address of an unused scratch region in SRAM3 and the RSSLIB data
+provisioning address before writing to the OBK area.
+The @var{num} parameter is a value shown by @command{flash banks}, @var{ram_addr}
+is the scratch region's base address, and @var{rsslib_addr} is the RSSLIB data
+provisioning address.
+
+@emph{Note:} This command is supported only on STM32H5 devices.
+
+@emph{Note:} This command must be launched before @command{stm32l4x write_obk}.
+
+For example, to write obk options:
+@emph{Note:} The SRAM3 range accepted by RSSLIB is device dependent.
+For example, @var{ram_addr} 0x20034000 works on STM32H52x/H53x, while
+STM32H56x/H57x rejects SRAM3 addresses below 0x20054000
+
+For example, to write obk options on STM32H52x/H53x:
+@example
+stm32l4x write_obk_options 0 0x20034000 0x0ff94081
+@end example
+
+@end deffn
+
+@deffn {Command} {stm32l4x write_obk} num path/to/cert
+Program data in the OBKey area.
+The @var{num} parameter is a value shown by @command{flash banks}, and @var{path/to/cert} is the path
+to the OBKey file.
+
+@emph{Note:} This command is supported only on STM32H5 devices.
+
+@emph{Note:} The OBKey file can be generated with STM32 Trusted Package Creator, or you can use a
+default OBKey file provided with the STM32CubeProgrammer installation.
 @end deffn
 @end deffn
 
