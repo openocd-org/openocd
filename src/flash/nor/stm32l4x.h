@@ -140,6 +140,8 @@ struct stm32l4_work_area {
 		uint32_t flash_cr_addr;
 		uint32_t flash_word_size;
 		uint32_t flash_sr_bsy_mask;
+		uint32_t flash_cr_pg_mask;
+		uint32_t flash_sr_error;
 	} params;
 	uint8_t stack[LDR_STACK_SIZE];
 	struct flash_async_algorithm_circbuf {

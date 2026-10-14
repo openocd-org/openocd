@@ -261,7 +261,14 @@ struct stm32l4_flash_bank {
 	uint32_t data_width;
 	uint32_t cr_bker_mask;
 	uint32_t sr_bsy_mask;
+	uint32_t cr_pg_mask;
+	uint32_t cr_lock_mask;
+	uint32_t erase_cmd;
+	unsigned int sector_shift;
+	uint32_t sr_error;
+	uint32_t sr_wrperr_mask;
 	uint32_t wrpxxr_mask;
+	enum stm32l4_flash_reg_index status_clear_index;
 	const struct stm32l4_part_info *part_info;
 	uint32_t flash_regs_base;
 	const uint32_t *flash_regs;
@@ -1057,19 +1064,20 @@ static int stm32l4_wait_status_busy(struct flash_bank *bank, int timeout)
 		alive_sleep(1);
 	}
 
-	if (status & FLASH_WRPERR) {
+	if (status & stm32l4_info->sr_wrperr_mask) {
 		LOG_ERROR("stm32x device protected");
 		retval = ERROR_FAIL;
 	}
 
 	/* Clear but report errors */
-	if (status & FLASH_ERROR) {
+	if (status & stm32l4_info->sr_error) {
 		if (retval == ERROR_OK)
 			retval = ERROR_FAIL;
 		/* If this operation fails, we ignore it and report the original
 		 * retval
 		 */
-		stm32l4_write_flash_reg_by_index(bank, STM32_FLASH_SR_INDEX, status & FLASH_ERROR);
+		stm32l4_write_flash_reg_by_index(bank, STM32_FLASH_SR_INDEX,
+				status & stm32l4_info->sr_error);
 	}
 
 	return retval;
@@ -1128,6 +1136,7 @@ static inline int stm32l4_get_flash_cr_with_lock_index(struct flash_bank *bank)
 static int stm32l4_unlock_reg(struct flash_bank *bank)
 {
 	const uint32_t flash_cr_index = stm32l4_get_flash_cr_with_lock_index(bank);
+	struct stm32l4_flash_bank *stm32l4_info = bank->driver_priv;
 	uint32_t ctrl;
 
 	/* first check if not already unlocked
@@ -1137,7 +1146,7 @@ static int stm32l4_unlock_reg(struct flash_bank *bank)
 	if (retval != ERROR_OK)
 		return retval;
 
-	if ((ctrl & FLASH_LOCK) == 0)
+	if ((ctrl & stm32l4_info->cr_lock_mask) == 0)
 		return ERROR_OK;
 
 	/* unlock flash registers */
@@ -1153,7 +1162,7 @@ static int stm32l4_unlock_reg(struct flash_bank *bank)
 	if (retval != ERROR_OK)
 		return retval;
 
-	if (ctrl & FLASH_LOCK) {
+	if (ctrl & stm32l4_info->cr_lock_mask) {
 		LOG_ERROR("flash not unlocked STM32_FLASH_CR: %" PRIx32, ctrl);
 		return ERROR_TARGET_FAILURE;
 	}
@@ -1451,15 +1460,14 @@ static int stm32l4_erase(struct flash_bank *bank, unsigned int first,
 		goto err_lock;
 
 	for (unsigned int i = first; i <= last; i++) {
-		uint32_t erase_flags;
-		erase_flags = FLASH_PER | FLASH_STRT;
+		uint32_t erase_flags = stm32l4_info->erase_cmd;
 
 		if (i >= stm32l4_info->bank1_sectors) {
 			uint8_t snb;
 			snb = i - stm32l4_info->bank1_sectors;
-			erase_flags |= snb << FLASH_PAGE_SHIFT | stm32l4_info->cr_bker_mask;
+			erase_flags |= snb << stm32l4_info->sector_shift | stm32l4_info->cr_bker_mask;
 		} else
-			erase_flags |= i << FLASH_PAGE_SHIFT;
+			erase_flags |= i << stm32l4_info->sector_shift;
 		retval = stm32l4_write_flash_reg_by_index(bank, STM32_FLASH_CR_INDEX, erase_flags);
 		if (retval != ERROR_OK)
 			break;
@@ -1470,7 +1478,8 @@ static int stm32l4_erase(struct flash_bank *bank, unsigned int first,
 	}
 
 err_lock:
-	retval2 = stm32l4_write_flash_reg_by_index(bank, stm32l4_get_flash_cr_with_lock_index(bank), FLASH_LOCK);
+	retval2 = stm32l4_write_flash_reg_by_index(bank, stm32l4_get_flash_cr_with_lock_index(bank),
+			stm32l4_info->cr_lock_mask);
 
 	if (stm32l4_info->tzen && (stm32l4_info->rdp == RDP_LEVEL_0)) {
 		/* restore all FLASH pages as non-secure */
@@ -1683,14 +1692,18 @@ static int stm32l4_write_block(struct flash_bank *bank, const uint8_t *buffer,
 
 	struct stm32l4_loader_params loader_extra_params;
 
-	target_buffer_set_u32(target, (uint8_t *) &loader_extra_params.flash_sr_addr,
+	target_buffer_set_u32(target, (uint8_t *)&loader_extra_params.flash_sr_addr,
 			stm32l4_get_flash_reg_by_index(bank, STM32_FLASH_SR_INDEX));
-	target_buffer_set_u32(target, (uint8_t *) &loader_extra_params.flash_cr_addr,
+	target_buffer_set_u32(target, (uint8_t *)&loader_extra_params.flash_cr_addr,
 			stm32l4_get_flash_reg_by_index(bank, STM32_FLASH_CR_INDEX));
-	target_buffer_set_u32(target, (uint8_t *) &loader_extra_params.flash_word_size,
+	target_buffer_set_u32(target, (uint8_t *)&loader_extra_params.flash_word_size,
 			stm32l4_info->data_width);
-	target_buffer_set_u32(target, (uint8_t *) &loader_extra_params.flash_sr_bsy_mask,
+	target_buffer_set_u32(target, (uint8_t *)&loader_extra_params.flash_sr_bsy_mask,
 			stm32l4_info->sr_bsy_mask);
+	target_buffer_set_u32(target, (uint8_t *)&loader_extra_params.flash_cr_pg_mask,
+			stm32l4_info->cr_pg_mask);
+	target_buffer_set_u32(target, (uint8_t *)&loader_extra_params.flash_sr_error,
+			stm32l4_info->sr_error);
 
 	retval = target_write_buffer(target, source->address, sizeof(loader_extra_params),
 			(uint8_t *) &loader_extra_params);
@@ -1710,15 +1723,15 @@ static int stm32l4_write_block(struct flash_bank *bank, const uint8_t *buffer,
 
 		uint32_t error;
 		stm32l4_read_flash_reg_by_index(bank, STM32_FLASH_SR_INDEX, &error);
-		error &= FLASH_ERROR;
+		error &= stm32l4_info->sr_error;
 
-		if (error & FLASH_WRPERR)
+		if (error & stm32l4_info->sr_wrperr_mask)
 			LOG_ERROR("flash memory write protected");
 
 		if (error != 0) {
 			LOG_ERROR("flash write failed = %08" PRIx32, error);
 			/* Clear but report errors */
-			stm32l4_write_flash_reg_by_index(bank, STM32_FLASH_SR_INDEX, error);
+			stm32l4_write_flash_reg_by_index(bank, stm32l4_info->status_clear_index, error);
 			retval = ERROR_FAIL;
 		}
 	}
@@ -1750,7 +1763,8 @@ static int stm32l4_write_block_without_loader(struct flash_bank *bank, const uin
 		return retval;
 
 	/* set PG in FLASH_CR */
-	retval = stm32l4_write_flash_reg_by_index(bank, STM32_FLASH_CR_INDEX, FLASH_PG);
+	retval = stm32l4_write_flash_reg_by_index(bank, STM32_FLASH_CR_INDEX,
+			stm32l4_info->cr_pg_mask);
 	if (retval != ERROR_OK)
 		return retval;
 
@@ -1878,7 +1892,8 @@ static int stm32l4_write(struct flash_bank *bank, const uint8_t *buffer,
 	}
 
 err_lock:
-	retval2 = stm32l4_write_flash_reg_by_index(bank, stm32l4_get_flash_cr_with_lock_index(bank), FLASH_LOCK);
+	retval2 = stm32l4_write_flash_reg_by_index(bank, stm32l4_get_flash_cr_with_lock_index(bank),
+			stm32l4_info->cr_lock_mask);
 
 	if (stm32l4_info->tzen && (stm32l4_info->rdp == RDP_LEVEL_0)) {
 		/* restore all FLASH pages as non-secure */
@@ -2016,6 +2031,13 @@ static int stm32l4_probe(struct flash_bank *bank)
 	stm32l4_info->data_width = (part_info->flags & F_QUAD_WORD_PROG) ? 16 : 8;
 	stm32l4_info->cr_bker_mask = FLASH_BKER;
 	stm32l4_info->sr_bsy_mask = FLASH_BSY;
+	stm32l4_info->cr_pg_mask = FLASH_PG;
+	stm32l4_info->cr_lock_mask = FLASH_LOCK;
+	stm32l4_info->sr_error = FLASH_ERROR;
+	stm32l4_info->sr_wrperr_mask = FLASH_WRPERR;
+	stm32l4_info->status_clear_index = STM32_FLASH_SR_INDEX;
+	stm32l4_info->erase_cmd = FLASH_PER | FLASH_STRT;
+	stm32l4_info->sector_shift = FLASH_PAGE_SHIFT;
 
 	/* Set flash write alignment boundaries.
 	 * Ask the flash infrastructure to ensure required alignment */
@@ -2464,7 +2486,8 @@ static int stm32l4_mass_erase(struct flash_bank *bank)
 	retval = stm32l4_wait_status_busy(bank, FLASH_ERASE_TIMEOUT);
 
 err_lock:
-	retval2 = stm32l4_write_flash_reg_by_index(bank, stm32l4_get_flash_cr_with_lock_index(bank), FLASH_LOCK);
+	retval2 = stm32l4_write_flash_reg_by_index(bank, stm32l4_get_flash_cr_with_lock_index(bank),
+			stm32l4_info->cr_lock_mask);
 
 	if (stm32l4_info->tzen && (stm32l4_info->rdp == RDP_LEVEL_0)) {
 		/* restore all FLASH pages as non-secure */

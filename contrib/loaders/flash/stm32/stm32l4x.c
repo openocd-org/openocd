@@ -36,7 +36,7 @@ void write(volatile struct stm32l4_work_area *work_area,
 	uint8_t *fifo_start = rp_cache;
 
 	/* enable flash programming */
-	*flash_cr = FLASH_PG;
+	*flash_cr = work_area->params.flash_cr_pg_mask;
 
 	while (count) {
 		/* optimization to avoid reading from memory each time */
@@ -64,7 +64,7 @@ void write(volatile struct stm32l4_work_area *work_area,
 			while (*flash_sr & work_area->params.flash_sr_bsy_mask)
 				;
 
-			if (*flash_sr & FLASH_ERROR) {
+			if (*flash_sr & work_area->params.flash_sr_error) {
 				work_area->fifo.rp = 0; /* set rp to zero 0 on error */
 				goto write_end;
 			}
