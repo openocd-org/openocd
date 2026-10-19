@@ -196,7 +196,10 @@ static int cortex_a_prep_memaccess(struct target *target, bool phys_access)
 	bool mmu_enabled = false;
 
 	if (!phys_access) {
-		arm_dpm_modeswitch(&armv7a->dpm, ARM_MODE_SVC);
+		// Switch to ARM_MODE_SVC only if we are in ARM_MODE_USR
+		if (armv7a->arm.core_mode == ARM_MODE_USR)
+			arm_dpm_modeswitch(&armv7a->dpm, ARM_MODE_SVC);
+
 		cortex_a_mmu(target, &mmu_enabled);
 		if (mmu_enabled)
 			cortex_a_mmu_modify(target, true);
@@ -231,7 +234,9 @@ static int cortex_a_post_memaccess(struct target *target, bool phys_access)
 					0, 0, 3, 0,
 					cortex_a->cp15_dacr_reg);
 		}
-		arm_dpm_modeswitch(&armv7a->dpm, ARM_MODE_ANY);
+		// Switch back if we were in ARM_MODE_USR
+		if (armv7a->arm.core_mode == ARM_MODE_USR)
+			arm_dpm_modeswitch(&armv7a->dpm, ARM_MODE_ANY);
 	} else {
 		bool mmu_enabled = false;
 		cortex_a_mmu(target, &mmu_enabled);
