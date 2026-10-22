@@ -406,6 +406,10 @@ static const struct stm32l4_rev stm32h52_h53xx_revs[] = {
 	{ 0x1000, "A" }, { 0x1001, "Z" }, { 0x1007, "X" },
 };
 
+static const struct stm32l4_rev stm32h56_h57xx_revs[] = {
+	{ 0x1000, "A" }, { 0x1001, "Z" }, { 0x1007, "X" },
+};
+
 static const struct stm32l4_rev stm32u3b_u3cxx_revs[] = {
 	{ 0x1000, "A" }, { 0x1001, "Z" },
 };
@@ -572,6 +576,20 @@ static const struct stm32l4_part_info stm32l4_parts[] = {
 	  .num_revs              = ARRAY_SIZE(stm32h52_h53xx_revs),
 	  .device_str            = "STM32H52/H53xx",
 	  .max_flash_size_kb     = 512,
+	  .flags                 = F_HAS_DUAL_BANK | F_HAS_TZ | F_QUAD_WORD_PROG
+								| F_HAS_H5_FLASH_REGS,
+	  .flash_regs_base       = 0x40022000,
+	  .fsize_addr            = 0x08FFF80C,
+	  .otp_base              = 0x08FFF000,
+	  .otp_size              = 2048,
+	  .wps_group_size		 = 4,
+	},
+	{
+	  .id                    = DEVID_STM32H56_H57XX,
+	  .revs                  = stm32h56_h57xx_revs,
+	  .num_revs              = ARRAY_SIZE(stm32h56_h57xx_revs),
+	  .device_str            = "STM32H56/H57xx",
+	  .max_flash_size_kb     = 2048,
 	  .flags                 = F_HAS_DUAL_BANK | F_HAS_TZ | F_QUAD_WORD_PROG
 								| F_HAS_H5_FLASH_REGS,
 	  .flash_regs_base       = 0x40022000,
@@ -2623,6 +2641,7 @@ static int stm32l4_probe(struct flash_bank *bank)
 		}
 		break;
 	case DEVID_STM32H52_H53XX:
+	case DEVID_STM32H56_H57XX:
 		/* dual bank flash */
 		page_size_kb = 8;
 		num_pages = flash_size_kb / page_size_kb;
