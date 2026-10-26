@@ -162,14 +162,14 @@ static int armjtagew_execute_queue(struct jtag_command *cmd_queue)
 }
 
 /* Sets speed in kHz. */
-static int armjtagew_speed(int speed)
+static int armjtagew_set_speed(unsigned int speed_khz)
 {
 	int result;
 	int speed_real;
 
 
 	usb_out_buffer[0] = CMD_SET_TCK_FREQUENCY;
-	buf_set_u32(usb_out_buffer + 1, 0, 32, speed*1000);
+	buf_set_u32(usb_out_buffer + 1, 0, 32, speed_khz * 1000);
 
 	result = armjtagew_usb_message(armjtagew_handle, 5, 4);
 
@@ -184,20 +184,15 @@ static int armjtagew_speed(int speed)
 	if (result < 0) {
 		LOG_ERROR("ARM-JTAG-EW getting speed failed (%d)", result);
 		return ERROR_JTAG_DEVICE_ERROR;
-	} else
-		LOG_INFO("Requested speed %dkHz, emulator reported %dkHz.", speed, speed_real);
+	} else {
+		LOG_INFO("Requested speed %ukHz, emulator reported %dkHz.", speed_khz, speed_real);
+	}
 
 	return ERROR_OK;
 }
 
-static int armjtagew_khz(int khz, int *jtag_speed)
-{
-	*jtag_speed = khz;
-
-	return ERROR_OK;
-}
-
-static int armjtagew_speed_div(int speed, int *khz)
+// Useless stub for the moment, will be updated soon
+static int armjtagew_get_real_speed(unsigned int speed, unsigned int *khz)
 {
 	*khz = speed;
 
@@ -231,7 +226,7 @@ static int armjtagew_init(void)
 		LOG_INFO("ARM-JTAG-EW initial read failed, don't worry");
 
 	/* Initial JTAG speed (for reset and initialization): 32 kHz */
-	armjtagew_speed(32);
+	armjtagew_set_speed(32);
 
 	LOG_INFO("ARM-JTAG-EW JTAG Interface ready");
 
@@ -489,9 +484,8 @@ struct adapter_driver armjtagew_adapter_driver = {
 
 	.init = armjtagew_init,
 	.quit = armjtagew_quit,
-	.speed = armjtagew_speed,
-	.khz = armjtagew_khz,
-	.speed_div = armjtagew_speed_div,
+	.set_speed = armjtagew_set_speed,
+	.get_real_speed = armjtagew_get_real_speed,
 
 	.jtag_ops = &armjtagew_interface,
 };

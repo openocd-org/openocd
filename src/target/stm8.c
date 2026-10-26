@@ -33,7 +33,7 @@ static int stm8_set_breakpoint(struct target *target,
 static void stm8_enable_watchpoints(struct target *target);
 static int stm8_unset_watchpoint(struct target *target,
 		struct watchpoint *watchpoint);
-static int (*adapter_speed)(int speed);
+static int (*stm8_adapter_set_speed_orig)(unsigned int speed);
 
 static const struct {
 	unsigned int id;
@@ -827,12 +827,12 @@ static int stm8_read_memory(struct target *target, target_addr_t address,
 	return retval;
 }
 
-static int stm8_speed(int speed)
+static int stm8_set_speed(unsigned int speed)
 {
 	int retval;
 	uint8_t csr;
 
-	LOG_DEBUG("stm8_speed: %d", speed);
+	LOG_DEBUG("stm8_speed: %u", speed);
 
 	csr = SAFE_MASK | SWIM_DM;
 	if (speed >= SWIM_FREQ_HIGH)
@@ -842,7 +842,7 @@ static int stm8_speed(int speed)
 	retval = stm8_write_u8(NULL, SWIM_CSR, csr);
 	if (retval != ERROR_OK)
 		return retval;
-	return adapter_speed(speed);
+	return stm8_adapter_set_speed_orig(speed);
 }
 
 static int stm8_init(struct command_context *cmd_ctx, struct target *target)
@@ -851,10 +851,10 @@ static int stm8_init(struct command_context *cmd_ctx, struct target *target)
 	 * FIXME: this is a temporarily hack that needs better implementation.
 	 * Being the only overwrite of adapter_driver, it prevents declaring const
 	 * the struct adapter_driver.
-	 * intercept adapter_driver->speed() calls
+	 * intercept adapter_driver->set_speed() calls
 	 */
-	adapter_speed = adapter_driver->speed;
-	adapter_driver->speed = stm8_speed;
+	stm8_adapter_set_speed_orig = adapter_driver->set_speed;
+	adapter_driver->set_speed = stm8_set_speed;
 
 	stm8_build_reg_cache(target);
 

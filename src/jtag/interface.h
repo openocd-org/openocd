@@ -275,32 +275,55 @@ struct adapter_driver {
 	int (*reset)(int srst, int trst);
 
 	/**
-	 * Set the interface speed.
-	 * @param speed The new interface speed setting.
+	 * Converts the adapter clock speed to an adapter specific value.
+	 * Can be NULL if the adapter driver does not need a conversion
+	 * and set_speed() method accepts the frequency in kHz.
+	 *
+	 * @param khz The desired speed in kHz or 0 for RTCK
+	 *		Ensure the real clock speed is not higher than @a khz
+	 *		or emit warning if the lowest possible speed is higher.
+	 * @param adapter_specific On return contains a value used for setting
+	 *		the speed in the adapter driver. It can be the divisor of some
+	 *		base frequency, the index to the table of speeds,
+	 *		bit flags or the plain frequency in any units.
 	 * @returns ERROR_OK on success, or an error code on failure.
-	 */
-	int (*speed)(int speed);
-
-	/**
-	 * Returns JTAG maximum speed for KHz. 0 = RTCK. The function returns
-	 *  a failure if it can't support the KHz/RTCK.
+	 *		The function returns a failure if it can't support RTCK.
 	 *
 	 *  WARNING!!!! if RTCK is *slow* then think carefully about
 	 *  whether you actually want to support this in the driver.
 	 *  Many target scripts are written to handle the absence of RTCK
 	 *  and use a fallback kHz TCK.
-	 * @returns ERROR_OK on success, or an error code on failure.
 	 */
-	int (*khz)(int khz, int *jtag_speed);
+	int (*convert_speed)(unsigned int khz, unsigned int *adapter_specific);
 
 	/**
-	 * Calculate the clock frequency (in KHz) for the given @a speed.
-	 * @param speed The desired interface speed setting.
-	 * @param khz On return, contains the speed in KHz (0 for RTCK).
-	 * @returns ERROR_OK on success, or an error code if the
-	 * interface cannot support the specified speed (KHz or RTCK).
+	 * Set the adapter speed.
+	 * Must be NULL if the adapter does not support configurable speed.
+	 *
+	 * @param adapter_specific The new speed setting in adapter
+	 *		specific format obtained from convert_speed()
+	 *		or frequency in kHz if convert_speed() method is NULL
+	 * @returns ERROR_OK on success, or an error code on failure.
 	 */
-	int (*speed_div)(int speed, int *khz);
+	int (*set_speed)(unsigned int adapter_specific);
+
+	/**
+	 * Calculate the real adapter clock frequency (in kHz) for
+	 * the given @a adapter_specific value. Alternatively can
+	 * ignore @a adapter_specific value and return the real adapter
+	 * frequency remembered from the last call of set_speed() method.
+	 * Can be NULL if the real clock frequency is unknown.
+	 * If the adapter driver defines a convert_speed() method
+	 * which sets adapter_specific value to the real speed in kHz,
+	 * set this method to &adapter_copy_real_speed
+	 *
+	 * @param adapter_specific The adapter specific speed value
+	 *		obtained from convert_speed().
+	 * @param khz On return, contains the speed in kHz (0 for RTCK).
+	 * @returns ERROR_OK on success, or an error code if the
+	 * interface cannot support the specified speed (kHz or RTCK).
+	 */
+	int (*get_real_speed)(unsigned int adapter_specific, unsigned int *khz);
 
 	/**
 	 * Read and clear the power dropout flag. Note that a power dropout
@@ -373,6 +396,14 @@ struct adapter_driver {
 	/* SWIM APIs */
 	const struct swim_driver *swim_ops;
 };
+
+/**
+ * A trivial helper to use as get_real_speed adapter driver method.
+ * Use if the adapter driver defines a convert_speed() method
+ * which sets adapter_specific value to the real speed in kHz.
+ * The helper copies this value to *out_speed_khz output.
+ */
+int adapter_copy_real_speed(unsigned int speed_khz, unsigned int *out_speed_khz);
 
 int adapter_resets(int assert_trst, int assert_srst);
 int adapter_assert_reset(void);

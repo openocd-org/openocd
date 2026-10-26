@@ -881,13 +881,13 @@ COMMAND_HANDLER(handle_jtag_rclk_command)
 			return retval;
 	}
 
-	int cur_khz = adapter_get_speed_khz();
+	unsigned int cur_khz = adapter_get_speed_khz();
 	retval = adapter_get_speed_readable(&cur_khz);
 	if (retval != ERROR_OK)
 		return retval;
 
 	if (cur_khz)
-		command_print(CMD, "RCLK not supported - fallback to %d kHz", cur_khz);
+		command_print(CMD, "RCLK not supported - fallback to %u kHz", cur_khz);
 	else
 		command_print(CMD, "RCLK - adaptive");
 

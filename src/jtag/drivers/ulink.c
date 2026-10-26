@@ -228,9 +228,8 @@ static int ulink_post_process_queue(struct ulink *device);
 
 /* adapter driver functions */
 static int ulink_execute_queue(struct jtag_command *cmd_queue);
-static int ulink_khz(int khz, int *jtag_speed);
-static int ulink_speed(int speed);
-static int ulink_speed_div(int speed, int *khz);
+static int ulink_convert_speed(unsigned int khz, unsigned int *jtag_speed);
+static int ulink_set_speed(unsigned int speed);
 static int ulink_init(void);
 static int ulink_quit(void);
 
@@ -1965,7 +1964,7 @@ static int ulink_execute_queue(struct jtag_command *cmd_queue)
  * @return on success: ERROR_OK
  * @return on failure: ERROR_FAIL
  */
-static int ulink_khz(int khz, int *jtag_speed)
+static int ulink_convert_speed(unsigned int khz, unsigned int *jtag_speed)
 {
 	int ret;
 
@@ -2060,31 +2059,12 @@ static int ulink_khz(int khz, int *jtag_speed)
  * @return on success: ERROR_OK
  * @return on failure: ERROR_FAIL
  */
-static int ulink_speed(int speed)
+static int ulink_set_speed(unsigned int speed)
 {
-	int dummy;
+	// TODO: drop this hack and move setting form ulink_convert_speed() here
+	unsigned int dummy;
 
-	return ulink_khz(speed, &dummy);
-}
-
-/**
- * Convert adapter-specific speed value to corresponding TCK frequency in kHz.
- *
- * Because of the way the TCK frequency is set up in the OpenULINK firmware,
- * there are five different speed settings. To simplify things, the
- * adapter-specific speed setting value is identical to the TCK frequency in
- * khz.
- *
- * @param speed adapter-specific speed value.
- * @param khz where to store corresponding TCK frequency in kHz.
- * @return on success: ERROR_OK
- * @return on failure: ERROR_FAIL
- */
-static int ulink_speed_div(int speed, int *khz)
-{
-	*khz = speed;
-
-	return ERROR_OK;
+	return ulink_convert_speed(speed, &dummy);
 }
 
 /**
@@ -2267,9 +2247,8 @@ struct adapter_driver ulink_adapter_driver = {
 
 	.init = ulink_init,
 	.quit = ulink_quit,
-	.speed = ulink_speed,
-	.khz = ulink_khz,
-	.speed_div = ulink_speed_div,
+	.convert_speed = ulink_convert_speed,
+	.set_speed = ulink_set_speed,
 
 	.jtag_ops = &ulink_interface,
 };

@@ -334,10 +334,10 @@ static int openjtag_sendcommand(uint8_t cmd)
 	return openjtag_buf_write(&cmd, 1, &written);
 }
 
-static int openjtag_speed(int speed)
+static int openjtag_set_speed(unsigned int real_speed_khz)
 {
 	int clockcmd;
-	switch (speed) {
+	switch (real_speed_khz) {
 	case 48000:
 		clockcmd = 0x00;
 		break;
@@ -490,7 +490,7 @@ static int openjtag_init(void)
 	if (ret != ERROR_OK)
 		return ret;
 
-	openjtag_speed(375); /* Start at slowest adapter speed */
+	openjtag_set_speed(375); /* Start at slowest adapter speed */
 	openjtag_sendcommand(0x75); /* MSB */
 
 	return ERROR_OK;
@@ -820,32 +820,25 @@ static int openjtag_execute_queue(struct jtag_command *cmd_queue)
 	return openjtag_execute_tap_queue();
 }
 
-static int openjtag_speed_div(int speed, int *khz)
-{
-	*khz = speed;
-
-	return ERROR_OK;
-}
-
-static int openjtag_khz(int khz, int *jtag_speed)
+static int openjtag_convert_speed(unsigned int khz, unsigned int *real_speed_khz)
 {
 
 	if (khz >= 48000)
-		*jtag_speed = 48000;
+		*real_speed_khz = 48000;
 	else if (khz >= 24000)
-		*jtag_speed = 24000;
+		*real_speed_khz = 24000;
 	else if (khz >= 12000)
-		*jtag_speed = 12000;
+		*real_speed_khz = 12000;
 	else if (khz >= 6000)
-		*jtag_speed = 6000;
+		*real_speed_khz = 6000;
 	else if (khz >= 3000)
-		*jtag_speed = 3000;
+		*real_speed_khz = 3000;
 	else if (khz >= 1500)
-		*jtag_speed = 1500;
+		*real_speed_khz = 1500;
 	else if (khz >= 750)
-		*jtag_speed = 750;
+		*real_speed_khz = 750;
 	else
-		*jtag_speed = 375;
+		*real_speed_khz = 375;
 
 	return ERROR_OK;
 }
@@ -903,9 +896,9 @@ struct adapter_driver openjtag_adapter_driver = {
 
 	.init = openjtag_init,
 	.quit = openjtag_quit,
-	.speed = openjtag_speed,
-	.khz = openjtag_khz,
-	.speed_div = openjtag_speed_div,
+	.convert_speed = openjtag_convert_speed,
+	.set_speed = openjtag_set_speed,
+	.get_real_speed = adapter_copy_real_speed,
 
 	.jtag_ops = &openjtag_interface,
 };

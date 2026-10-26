@@ -137,7 +137,7 @@ static void amt_jtagaccel_reset(int trst, int srst)
 	AMT_AW(aw_control_rst);
 }
 
-static int amt_jtagaccel_speed(int speed)
+static int amt_jtagaccel_set_speed(unsigned int speed)
 {
 	aw_control_baudrate &= 0xf0;
 	aw_control_baudrate |= speed & 0x0f;
@@ -187,7 +187,7 @@ static void amt_jtagaccel_state_move(void)
 
 	aw_scan_tms_5 = 0x40 | (tms_scan[0] & 0x1f);
 	AMT_AW(aw_scan_tms_5);
-	int jtag_speed = 0;
+	unsigned int jtag_speed = 0;
 	int retval = adapter_get_speed(&jtag_speed);
 	assert(retval == ERROR_OK);
 	if (jtag_speed > 3 || rtck_enabled)
@@ -243,7 +243,7 @@ static void amt_jtagaccel_scan(bool ir_scan, enum scan_type type, uint8_t *buffe
 	uint8_t dr_tdo;
 	uint8_t aw_tms_scan;
 	uint8_t tms_scan[2];
-	int jtag_speed_var;
+	unsigned int jtag_speed_var;
 	int retval = adapter_get_speed(&jtag_speed_var);
 	assert(retval == ERROR_OK);
 
@@ -587,7 +587,7 @@ struct adapter_driver amt_jtagaccel_adapter_driver = {
 
 	.init = amt_jtagaccel_init,
 	.quit = amt_jtagaccel_quit,
-	.speed = amt_jtagaccel_speed,
+	.set_speed = amt_jtagaccel_set_speed,
 
 	.jtag_ops = &amt_jtagaccel_interface,
 };

@@ -1348,22 +1348,22 @@ static int rlink_execute_queue(struct jtag_command *cmd_queue)
 /* Using an unindexed table because it is infrequently accessed and it is short.  The table must be
  *in order of ascending speed (and descending prescaler), as it is scanned in reverse. */
 
-static int rlink_speed(int speed)
+static int rlink_set_speed(unsigned int prescaler)
 {
 	int i;
 
-	if (speed == 0) {
+	if (prescaler == 0) {
 		/* fastest speed */
-		speed = rlink_speed_table[rlink_speed_table_size - 1].prescaler;
+		prescaler = rlink_speed_table[rlink_speed_table_size - 1].prescaler;
 	}
 
 	for (i = rlink_speed_table_size; i--; ) {
-		if (rlink_speed_table[i].prescaler == speed) {
+		if (rlink_speed_table[i].prescaler == prescaler) {
 			if (dtc_load_from_buffer(hdev, rlink_speed_table[i].dtc,
 					rlink_speed_table[i].dtc_size) != 0) {
 				LOG_ERROR(
-					"An error occurred while trying to load DTC code for speed \"%d\".",
-					speed);
+					"An error occurred while trying to load DTC code for speed %u",
+					prescaler);
 				exit(1);
 			}
 
@@ -1377,26 +1377,26 @@ static int rlink_speed(int speed)
 		}
 	}
 
-	LOG_ERROR("%d is not a supported speed", speed);
+	LOG_ERROR("%u is not a supported speed", prescaler);
 	return ERROR_FAIL;
 }
 
-static int rlink_speed_div(int speed, int *khz)
+static int rlink_get_real_speed(unsigned int prescaler, unsigned int *khz)
 {
 	int i;
 
 	for (i = rlink_speed_table_size; i--; ) {
-		if (rlink_speed_table[i].prescaler == speed) {
+		if (rlink_speed_table[i].prescaler == prescaler) {
 			*khz = rlink_speed_table[i].khz;
 			return ERROR_OK;
 		}
 	}
 
-	LOG_ERROR("%d is not a supported speed", speed);
+	LOG_ERROR("%u is not a supported speed", prescaler);
 	return ERROR_FAIL;
 }
 
-static int rlink_khz(int khz, int *speed)
+static int rlink_convert_speed(unsigned int khz, unsigned int *prescaler)
 {
 	int i;
 
@@ -1407,13 +1407,14 @@ static int rlink_khz(int khz, int *speed)
 
 	for (i = rlink_speed_table_size; i--; ) {
 		if (rlink_speed_table[i].khz <= khz) {
-			*speed = rlink_speed_table[i].prescaler;
+			*prescaler = rlink_speed_table[i].prescaler;
 			return ERROR_OK;
 		}
 	}
 
-	LOG_WARNING("The lowest supported JTAG speed is %d KHz", rlink_speed_table[0].khz);
-	*speed = rlink_speed_table[0].prescaler;
+	LOG_WARNING("The lowest supported JTAG speed is %" PRIu16 " kHz",
+				rlink_speed_table[0].khz);
+	*prescaler = rlink_speed_table[0].prescaler;
 	return ERROR_OK;
 }
 
@@ -1659,9 +1660,9 @@ struct adapter_driver rlink_adapter_driver = {
 
 	.init = rlink_init,
 	.quit = rlink_quit,
-	.speed = rlink_speed,
-	.khz = rlink_khz,
-	.speed_div = rlink_speed_div,
+	.convert_speed = rlink_convert_speed,
+	.set_speed = rlink_set_speed,
+	.get_real_speed = rlink_get_real_speed,
 
 	.jtag_ops = &rlink_interface,
 };

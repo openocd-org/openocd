@@ -683,48 +683,43 @@ static int cklink_quit(void)
 	return ERROR_OK;
 }
 
-static int cklink_speed(int speed)
+static int cklink_set_speed(unsigned int speed_khz)
 {
 	struct cklink_ctx *ck = cklink_handle;
 	if (!ck)
 		return ERROR_OK;	// called before init
 
-	uint8_t div = cklink_khz_to_div(speed);
+	uint8_t div = cklink_khz_to_div(speed_khz);
 	if (div == ck->csr_clk)
 		return ERROR_OK;
 	int ret = cklink_write_csr(ck, div, CKLINK_SR0_MODE_JTAG);
 	if (ret != ERROR_OK)
 		return ret;
 	ck->csr_clk = div;
-	int actual = CKLINK_CLK_SOURCE_KHZ / (div + 1);
-	LOG_DEBUG("CK-Link: adapter speed: requested %d kHz, programmed %d kHz (div=0x%02x)",
-		speed, actual, div);
+	unsigned int actual = CKLINK_CLK_SOURCE_KHZ / (div + 1);
+	LOG_DEBUG("CK-Link: adapter speed: requested %u kHz, programmed %u kHz (div=0x%02x)",
+		speed_khz, actual, div);
 	return ERROR_OK;
 }
 
-static int cklink_khz(int khz, int *jtag_speed)
+static int cklink_convert_speed(unsigned int khz, unsigned int *jtag_speed)
 {
 	if (khz == 0) {
 		LOG_ERROR("CK-Link: adaptive clocking (RTCK) is not supported");
 		return ERROR_JTAG_NOT_IMPLEMENTED;
 	}
+	// REVISIT: return the computed divisor and simplify cklink_set_speed()
 	uint8_t div = cklink_khz_to_div(khz);
-	int achievable = CKLINK_CLK_SOURCE_KHZ / (div + 1);
+	unsigned int achievable = CKLINK_CLK_SOURCE_KHZ / (div + 1);
 	if (achievable != khz) {
-		static int last_clamp_khz;
+		static unsigned int last_clamp_khz;
 		if (khz != last_clamp_khz) {
-			LOG_WARNING("CK-Link: requested %d kHz clamped to %d kHz (div=0x%02x)",
+			LOG_WARNING("CK-Link: requested %u kHz clamped to %u kHz (div=0x%02x)",
 				khz, achievable, div);
 			last_clamp_khz = khz;
 		}
 	}
 	*jtag_speed = achievable;
-	return ERROR_OK;
-}
-
-static int cklink_speed_div(int speed, int *khz)
-{
-	*khz = speed;
 	return ERROR_OK;
 }
 
@@ -739,9 +734,9 @@ struct adapter_driver cklink_adapter_driver = {
 
 	.init			= cklink_init,
 	.quit			= cklink_quit,
-	.speed			= cklink_speed,
-	.khz			= cklink_khz,
-	.speed_div		= cklink_speed_div,
+	.convert_speed	= cklink_convert_speed,
+	.set_speed		= cklink_set_speed,
+	.get_real_speed = adapter_copy_real_speed,
 
 	.jtag_ops		= &cklink_jtag_interface,
 };

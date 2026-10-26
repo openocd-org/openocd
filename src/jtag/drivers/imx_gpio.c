@@ -171,27 +171,30 @@ static int imx_gpio_swdio_read(void)
 	return gpio_level(swdio_gpio);
 }
 
-static int imx_gpio_khz(int khz, int *jtag_speed)
+static int imx_gpio_convert_speed(unsigned int khz, unsigned int *clock_delay)
 {
 	if (!khz) {
 		LOG_DEBUG("RCLK not supported");
 		return ERROR_FAIL;
 	}
-	*jtag_speed = speed_coeff/khz - speed_offset;
-	if (*jtag_speed < 0)
-		*jtag_speed = 0;
+
+	int delay = speed_coeff / khz - speed_offset;
+	if (delay < 0)
+		delay = 0;
+
+	*clock_delay = delay;
 	return ERROR_OK;
 }
 
-static int imx_gpio_speed_div(int speed, int *khz)
+static int imx_gpio_get_real_speed(unsigned int clock_delay, unsigned int *khz)
 {
-	*khz = speed_coeff/(speed + speed_offset);
+	*khz = speed_coeff / (clock_delay + speed_offset);
 	return ERROR_OK;
 }
 
-static int imx_gpio_speed(int speed)
+static int imx_gpio_set_speed(unsigned int clock_delay)
 {
-	jtag_delay = speed;
+	jtag_delay = clock_delay;
 	return ERROR_OK;
 }
 
@@ -431,9 +434,9 @@ struct adapter_driver imx_gpio_adapter_driver = {
 	.init = imx_gpio_init,
 	.quit = imx_gpio_quit,
 	.reset = imx_gpio_reset,
-	.speed = imx_gpio_speed,
-	.khz = imx_gpio_khz,
-	.speed_div = imx_gpio_speed_div,
+	.convert_speed = imx_gpio_convert_speed,
+	.set_speed = imx_gpio_set_speed,
+	.get_real_speed = imx_gpio_get_real_speed,
 
 	.jtag_ops = &imx_gpio_interface,
 	.swd_ops = &bitbang_swd,

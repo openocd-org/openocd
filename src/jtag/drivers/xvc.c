@@ -79,26 +79,12 @@ static unsigned int xvc_bits_to_bytes(unsigned int bits)
 	return DIV_ROUND_UP(bits, 8);
 }
 
-static int xvc_speed(int speed)
+static int xvc_set_speed(unsigned int speed_khz)
 {
 	// Converts TCK speed in kHz to ns.
-	xvc_tck = 1000000 / speed;
+	xvc_tck = DIV_ROUND_UP(1000000, speed_khz);
 	// Changes default speed to adapter speed
 	return xvc_set_tck();
-}
-
-static int xvc_speed_div(int speed, int *khz)
-{
-	*khz = speed;
-
-	return ERROR_OK;
-}
-
-static int xvc_khz(int khz, int *jtag_speed)
-{
-	*jtag_speed = khz;
-
-	return ERROR_OK;
 }
 
 static int read_frame(int sock_id, unsigned char *ptr, unsigned int size)
@@ -740,8 +726,6 @@ struct adapter_driver xvc_adapter_driver = {
 	.init = xvc_init,
 	.quit = xvc_quit,
 	.reset = &xvc_reset,
-	.speed = &xvc_speed,
-	.khz = &xvc_khz,
-	.speed_div = &xvc_speed_div,
+	.set_speed = &xvc_set_speed,
 	.jtag_ops = &xvc_interface,
 };

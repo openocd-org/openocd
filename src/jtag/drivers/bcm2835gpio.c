@@ -328,30 +328,33 @@ static int bcm2835_swdio_read(void)
 	return (int)(value ^ gpio_control.swdio_active_low);
 }
 
-static int bcm2835gpio_khz(int khz, int *jtag_speed)
+static int bcm2835gpio_convert_speed(unsigned int speed_khz, unsigned int *clock_delay)
 {
-	if (!khz) {
+	if (!speed_khz) {
 		LOG_DEBUG("BCM2835 GPIO: RCLK not supported");
 		return ERROR_FAIL;
 	}
-	*jtag_speed = DIV_ROUND_UP(speed_coeff, khz) - speed_offset;
-	LOG_DEBUG("jtag_delay %d", *jtag_speed);
-	if (*jtag_speed < 0)
-		*jtag_speed = 0;
+
+	int delay = DIV_ROUND_UP(speed_coeff, speed_khz) - speed_offset;
+	LOG_DEBUG("clock_delay %u", delay);
+	if (delay < 0)
+		delay = 0;
+
+	*clock_delay = delay;
 	return ERROR_OK;
 }
 
-static int bcm2835gpio_speed_div(int speed, int *khz)
+static int bcm2835gpio_get_real_speed(unsigned int clock_delay, unsigned int *speed_khz)
 {
-	int divisor = speed + speed_offset;
+	unsigned int divisor = clock_delay + speed_offset;
 	/* divide with roundig to the closest */
-	*khz = (speed_coeff + divisor / 2) / divisor;
+	*speed_khz = (speed_coeff + divisor / 2) / divisor;
 	return ERROR_OK;
 }
 
-static int bcm2835gpio_speed(int speed)
+static int bcm2835gpio_set_speed(unsigned int clock_delay)
 {
-	jtag_delay = speed;
+	jtag_delay = clock_delay;
 	return ERROR_OK;
 }
 
@@ -697,9 +700,9 @@ struct adapter_driver bcm2835gpio_adapter_driver = {
 	.init = bcm2835gpio_init,
 	.quit = bcm2835gpio_quit,
 	.reset = bcm2835gpio_reset,
-	.speed = bcm2835gpio_speed,
-	.khz = bcm2835gpio_khz,
-	.speed_div = bcm2835gpio_speed_div,
+	.convert_speed = bcm2835gpio_convert_speed,
+	.set_speed = bcm2835gpio_set_speed,
+	.get_real_speed = bcm2835gpio_get_real_speed,
 
 	.jtag_ops = &bcm2835gpio_interface,
 	.swd_ops = &bitbang_swd,

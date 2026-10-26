@@ -447,49 +447,49 @@ static struct bitq_interface presto_bitq = {
 
 /* -------------------------------------------------------------------------- */
 
-static int presto_adapter_khz(int khz, int *jtag_speed)
+static int presto_jtag_convert_speed(unsigned int khz, unsigned int *divisor)
 {
 	if (khz <= 0) {
-		*jtag_speed = 0;
+		*divisor = 0;
 		return ERROR_COMMAND_SYNTAX_ERROR;
 	}
 
 	if (khz >= 3000)
-		*jtag_speed = 0;
+		*divisor = 0;
 	else
-		*jtag_speed = (1000 + khz-1)/khz;
+		*divisor = (1000 + khz - 1) / khz;
 
 	return 0;
 }
 
-static int presto_jtag_speed_div(int speed, int *khz)
+static int presto_jtag_get_real_speed(unsigned int divisor, unsigned int *khz)
 {
-	if ((speed < 0) || (speed > 1000)) {
+	if (divisor > 1000) {
 		*khz = 0;
 		return ERROR_COMMAND_SYNTAX_ERROR;
 	}
 
-	if (speed == 0)
+	if (divisor == 0)
 		*khz = 3000;
 	else
-		*khz = 1000/speed;
+		*khz = 1000 / divisor;
 
 	return 0;
 }
 
-static int presto_jtag_speed(int speed)
+static int presto_jtag_set_speed(unsigned int divisor)
 {
-	int khz;
+	unsigned int khz;
 
-	if (presto_jtag_speed_div(speed, &khz))
+	if (presto_jtag_get_real_speed(divisor, &khz))
 		return ERROR_COMMAND_SYNTAX_ERROR;
 
-	presto->jtag_speed = speed;
+	presto->jtag_speed = divisor;
 
-	if (khz%1000 == 0)
-		LOG_INFO("setting speed to %d, max. TCK freq. is %d MHz", speed, khz/1000);
+	if (khz % 1000 == 0)
+		LOG_INFO("setting divisor to %d, max. TCK freq. is %d MHz", divisor, khz / 1000);
 	else
-		LOG_INFO("setting speed to %d, max. TCK freq. is %d kHz", speed, khz);
+		LOG_INFO("setting divisor to %d, max. TCK freq. is %d kHz", divisor, khz);
 
 	return 0;
 }
@@ -531,9 +531,9 @@ struct adapter_driver presto_adapter_driver = {
 
 	.init = presto_jtag_init,
 	.quit = presto_jtag_quit,
-	.speed = presto_jtag_speed,
-	.khz = presto_adapter_khz,
-	.speed_div = presto_jtag_speed_div,
+	.convert_speed = presto_jtag_convert_speed,
+	.set_speed = presto_jtag_set_speed,
+	.get_real_speed = presto_jtag_get_real_speed,
 
 	.jtag_ops = &presto_interface,
 };

@@ -168,7 +168,7 @@ enum pack_size {
 };
 
 // for STANDARD_PACK mode: these are the 6 possible speeds; values in kHz
-static const int ch347_standard_pack_clock_speeds[] = {
+static const unsigned int ch347_standard_pack_clock_speeds[] = {
 	1875, // 1.875 MHz (60000 : 32)
 	3750, // 3.75 MHz (60000 : 16)
 	7500, // 7.5 MHz (60000 : 8)
@@ -178,7 +178,7 @@ static const int ch347_standard_pack_clock_speeds[] = {
 };
 
 // for LARGER_PACK mode: these are the 8 possible speeds; values in kHz
-static const int ch347_larger_pack_clock_speeds[] = {
+static const unsigned int ch347_larger_pack_clock_speeds[] = {
 	469, // 468.75 kHz (60000 : 128)
 	938, // 937.5 kHz (60000 : 64)
 	1875, // 1.875 MHz (60000 : 32)
@@ -2032,7 +2032,7 @@ static int ch347_swd_init_cmd(uint8_t clock_divisor)
  * @param speed_index speed index for JTAG_INIT command
  * @return Success returns ERROR_OK, failed returns ERROR_FAIL
  */
-static int ch347_speed_set(int speed_index)
+static int ch347_speed_set(unsigned int speed_index)
 {
 	if (swd_mode)
 		return ch347_swd_init_cmd(speed_index);
@@ -2077,7 +2077,7 @@ static int ch347_init_pack_size(void)
  * @param khz Output of the speed in kHz
  * @return ERROR_OK on success
  */
-static int ch347_speed_get(int speed_idx, int *khz)
+static int ch347_speed_get(unsigned int speed_idx, unsigned int *khz)
 {
 	if (swd_mode) {
 		if (speed_idx)
@@ -2090,7 +2090,7 @@ static int ch347_speed_get(int speed_idx, int *khz)
 	int retval = ch347_init_pack_size();
 	if (retval != ERROR_OK)
 		return retval;
-	const int *speeds = ch347.pack_size == STANDARD_PACK ?
+	const unsigned int *speeds = ch347.pack_size == STANDARD_PACK ?
 		ch347_standard_pack_clock_speeds : ch347_larger_pack_clock_speeds;
 	*khz = speeds[speed_idx];
 	return ERROR_OK;
@@ -2105,7 +2105,7 @@ static int ch347_speed_get(int speed_idx, int *khz)
  * @param speed_idx Output of the CH347 speed index (JTAG) or clock divisor (SWD)
  * @return ERROR_OK at success; ERROR_FAIL if khz is zero
  */
-static int ch347_speed_get_index(int khz, int *speed_idx)
+static int ch347_speed_get_index(unsigned int khz, unsigned int *speed_idx)
 {
 	if (khz == 0) {
 		LOG_ERROR("Adaptive clocking not supported");
@@ -2129,17 +2129,17 @@ static int ch347_speed_get_index(int khz, int *speed_idx)
 	if (retval != ERROR_OK)
 		return retval;
 	// depending on pack size there are different fixed clock speeds possible
-	const int *speeds = ch347.pack_size == STANDARD_PACK ?
+	const unsigned int *speeds = ch347.pack_size == STANDARD_PACK ?
 		ch347_standard_pack_clock_speeds : ch347_larger_pack_clock_speeds;
 	int length = ch347.pack_size == STANDARD_PACK ?
 		ARRAY_SIZE(ch347_standard_pack_clock_speeds) : ARRAY_SIZE(ch347_larger_pack_clock_speeds);
 	// find the suitable speed index
-	int idx = length - 1;
+	unsigned int idx = length - 1;
 	while (idx > 0 && speeds[idx] > khz)
 		idx--;
 
 	if (speeds[idx] > khz) {
-		LOG_WARNING("Requested speed of %d kHz is not possible. Using %d kHz",
+		LOG_WARNING("Requested speed of %u kHz is not possible. Using %u kHz",
 			khz, speeds[idx]);
 	}
 	*speed_idx = idx;
@@ -2760,9 +2760,9 @@ struct adapter_driver ch347_adapter_driver = {
 	.init = ch347_init,
 	.quit = ch347_quit,
 	.reset = ch347_reset,
-	.speed = ch347_speed_set,
-	.khz = ch347_speed_get_index,
-	.speed_div = ch347_speed_get,
+	.convert_speed = ch347_speed_get_index,
+	.set_speed = ch347_speed_set,
+	.get_real_speed = ch347_speed_get,
 
 	.jtag_ops = &ch347_interface,
 	.swd_ops = &ch347_swd,

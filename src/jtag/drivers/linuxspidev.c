@@ -190,35 +190,29 @@ static void spi_exchange(const uint8_t *tx_data, uint8_t *rx_data, unsigned int 
 	}
 }
 
-static int spidev_speed(int speed)
+static int spidev_set_speed(unsigned int speed_hz)
 {
-	uint32_t tmp_speed = speed;
+	uint32_t tmp_speed = speed_hz;
 
 	int ret = ioctl(spi_fd, SPI_IOC_WR_MAX_SPEED_HZ, &tmp_speed);
 	if (ret == -1) {
-		LOG_ERROR("Failed to set SPI %d speed", speed);
+		LOG_ERROR("Failed to set SPI %u speed", speed_hz);
 		return ERROR_FAIL;
 	}
 
-	spi_speed = speed;
+	spi_speed = speed_hz;
 
 	return ERROR_OK;
 }
 
-static int spidev_speed_div(int speed, int *khz)
-{
-	*khz = speed / 1000;
-	return ERROR_OK;
-}
-
-static int spidev_khz(int khz, int *jtag_speed)
+static int spidev_convert_speed(unsigned int khz, unsigned int *speed_hz)
 {
 	if (khz == 0) {
 		LOG_DEBUG("RCLK not supported");
 		return ERROR_FAIL;
 	}
 
-	*jtag_speed = khz * 1000;
+	*speed_hz = khz * 1000;
 	return ERROR_OK;
 }
 
@@ -658,9 +652,8 @@ struct adapter_driver linuxspidev_adapter_driver = {
 
 	.init = spidev_init,
 	.quit = spidev_quit,
-	.speed = spidev_speed,
-	.khz = spidev_khz,
-	.speed_div = spidev_speed_div,
+	.convert_speed = spidev_convert_speed,
+	.set_speed = spidev_set_speed,
 #if BUILD_LINUXGPIOD
 	.reset = linuxgpiod_reset,
 #endif

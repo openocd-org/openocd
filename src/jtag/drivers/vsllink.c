@@ -208,29 +208,15 @@ static int vsllink_execute_queue(struct jtag_command *cmd_queue)
 	return vsllink_tap_execute();
 }
 
-static int vsllink_speed(int speed)
+static int vsllink_set_speed(unsigned int speed_khz)
 {
 	if (swd_mode) {
-		vsllink_swd_frequency(speed * 1000);
+		vsllink_swd_frequency(speed_khz * 1000);
 		return ERROR_OK;
 	}
 
-	versaloon_interface.adaptors.jtag_raw.config(0, (uint16_t)speed);
+	versaloon_interface.adaptors.jtag_raw.config(0, (uint16_t)speed_khz);
 	return versaloon_interface.adaptors.peripheral_commit();
-}
-
-static int vsllink_khz(int khz, int *jtag_speed)
-{
-	*jtag_speed = khz;
-
-	return ERROR_OK;
-}
-
-static int vsllink_speed_div(int jtag_speed, int *khz)
-{
-	*khz = jtag_speed;
-
-	return ERROR_OK;
 }
 
 static void vsllink_free_buffer(void)
@@ -939,9 +925,7 @@ struct adapter_driver vsllink_adapter_driver = {
 	.init = vsllink_init,
 	.quit = vsllink_quit,
 	.reset = vsllink_reset,
-	.speed = vsllink_speed,
-	.khz = vsllink_khz,
-	.speed_div = vsllink_speed_div,
+	.set_speed = vsllink_set_speed,
 
 	.jtag_ops = &vsllink_interface,
 	.swd_ops = &vsllink_swd_driver,

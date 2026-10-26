@@ -142,7 +142,7 @@ int hl_interface_init_reset(void)
 	return ERROR_OK;
 }
 
-static int hl_interface_khz(int khz, int *jtag_speed)
+static int hl_interface_convert_speed(unsigned int khz, unsigned int *jtag_speed)
 {
 	if (!hl_if.layout->api->speed)
 		return ERROR_OK;
@@ -151,13 +151,7 @@ static int hl_interface_khz(int khz, int *jtag_speed)
 	return ERROR_OK;
 }
 
-static int hl_interface_speed_div(int speed, int *khz)
-{
-	*khz = speed;
-	return ERROR_OK;
-}
-
-static int hl_interface_speed(int speed)
+static int hl_interface_set_speed(unsigned int speed)
 {
 	if (!hl_if.layout->api->speed)
 		return ERROR_OK;
@@ -338,9 +332,9 @@ struct adapter_driver hl_adapter_driver = {
 	.init = hl_interface_init,
 	.quit = hl_interface_quit,
 	.reset = hl_interface_reset,
-	.speed = &hl_interface_speed,
-	.khz = &hl_interface_khz,
-	.speed_div = &hl_interface_speed_div,
+	.convert_speed = &hl_interface_convert_speed,
+	.set_speed = &hl_interface_set_speed,
+	.get_real_speed = adapter_copy_real_speed,
 	.config_trace = &hl_interface_config_trace,
 	.poll_trace = &hl_interface_poll_trace,
 

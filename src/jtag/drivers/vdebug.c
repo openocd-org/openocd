@@ -1055,29 +1055,21 @@ static int vdebug_sleep(int us)
 	return vdebug_wait(vdc.hsocket, pbuf, us / 1000);
 }
 
-static int vdebug_jtag_speed(int speed)
+static int vdebug_jtag_set_speed(unsigned int real_speed)
 {
 	unsigned int clkmax = VD_SCALE_PSTOMS / (vdc.bfm_period * 2); /* kHz */
-	unsigned int divval = clkmax / speed;
-	LOG_INFO("jclk speed:%d kHz set, BFM divider %u", speed, divval);
+	unsigned int divval = clkmax / real_speed;
+	LOG_INFO("jclk speed:%u kHz set, BFM divider %u", real_speed, divval);
 
 	return vdebug_jtag_clock(vdc.hsocket, pbuf, divval);
 }
 
-static int vdebug_jtag_khz(int khz, int *jtag_speed)
+static int vdebug_jtag_convert_speed(unsigned int khz, unsigned int *real_speed)
 {
 	unsigned int clkmax = VD_SCALE_PSTOMS / (vdc.bfm_period * 2); /* kHz */
 	unsigned int divval = khz ? clkmax / khz : 1;
-	*jtag_speed = clkmax / divval;
-	LOG_DEBUG("khz  speed:%d from khz:%d", *jtag_speed, khz);
-
-	return ERROR_OK;
-}
-
-static int vdebug_jtag_div(int speed, int *khz)
-{
-	*khz = speed;
-	LOG_DEBUG("div  khz:%d from speed:%d", *khz, speed);
+	*real_speed = clkmax / divval;
+	LOG_DEBUG("khz  speed:%u from khz:%u", *real_speed, khz);
 
 	return ERROR_OK;
 }
@@ -1385,9 +1377,9 @@ struct adapter_driver vdebug_adapter_driver = {
 	.name = "vdebug",
 	.transport_ids = TRANSPORT_JTAG | TRANSPORT_DAPDIRECT_SWD,
 	.transport_preferred_id = TRANSPORT_JTAG,
-	.speed = vdebug_jtag_speed,
-	.khz = vdebug_jtag_khz,
-	.speed_div = vdebug_jtag_div,
+	.convert_speed = vdebug_jtag_convert_speed,
+	.set_speed = vdebug_jtag_set_speed,
+	.get_real_speed = adapter_copy_real_speed,
 	.commands = vdebug_command,
 	.init = vdebug_init,
 	.quit = vdebug_quit,

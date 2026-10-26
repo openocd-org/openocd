@@ -778,42 +778,42 @@ static int eud_reset(int trst, int srst)
 	return eud_swd_bitbang(value);
 }
 
-static int eud_speed(int speed)
+static int eud_set_speed(unsigned int speed_index)
 {
-	if (speed < 0 || speed >= (int)ARRAY_SIZE(eud_speed_khz)) {
-		LOG_ERROR("EUD speed index %d is out of range", speed);
+	if (speed_index >= ARRAY_SIZE(eud_speed_khz)) {
+		LOG_ERROR("EUD speed index %u is out of range", speed_index);
 		return ERROR_FAIL;
 	}
 
-	eud_speed_index = speed;
+	eud_speed_index = speed_index;
 
 	if (!eud_swd.handle)
 		return ERROR_OK;
 
-	return eud_swd_set_speed_index(speed);
+	return eud_swd_set_speed_index(speed_index);
 }
 
-static int eud_khz(int khz, int *jtag_speed)
+static int eud_convert_speed(unsigned int khz, unsigned int *speed_index)
 {
 	int selected = ARRAY_SIZE(eud_speed_khz) - 1;
 
 	for (unsigned int i = 0; i < ARRAY_SIZE(eud_speed_khz); i++) {
-		if ((unsigned int)khz >= eud_speed_khz[i]) {
+		if (khz >= eud_speed_khz[i]) {
 			selected = i;
 			break;
 		}
 	}
 
-	*jtag_speed = selected;
+	*speed_index = selected;
 	return ERROR_OK;
 }
 
-static int eud_speed_div(int speed, int *khz)
+static int eud_get_real_speed(unsigned int speed_index, unsigned int *khz)
 {
-	if (speed < 0 || speed >= (int)ARRAY_SIZE(eud_speed_khz))
+	if (speed_index >= ARRAY_SIZE(eud_speed_khz))
 		return ERROR_FAIL;
 
-	*khz = eud_speed_khz[speed];
+	*khz = eud_speed_khz[speed_index];
 	return ERROR_OK;
 }
 
@@ -833,9 +833,9 @@ struct adapter_driver eud_adapter_driver = {
 	.init = eud_init,
 	.quit = eud_quit,
 	.reset = eud_reset,
-	.speed = eud_speed,
-	.khz = eud_khz,
-	.speed_div = eud_speed_div,
+	.convert_speed = eud_convert_speed,
+	.set_speed = eud_set_speed,
+	.get_real_speed = eud_get_real_speed,
 
 	.swd_ops = &eud_swd_driver,
 };

@@ -601,13 +601,13 @@ static int esp_usb_jtag_quit(void)
 	return ERROR_OK;
 }
 
-static int esp_usb_jtag_speed_div(int divisor, int *khz)
+static int esp_usb_jtag_get_real_speed(unsigned int divisor, unsigned int *khz)
 {
 	*khz = priv->base_speed_khz / divisor;
 	return ERROR_OK;
 }
 
-static int esp_usb_jtag_khz(int khz, int *divisor)
+static int esp_usb_jtag_convert_speed(unsigned int khz, unsigned int *divisor)
 {
 	if (khz == 0) {
 		LOG_WARNING("esp_usb_jtag: RCLK not supported");
@@ -615,7 +615,7 @@ static int esp_usb_jtag_khz(int khz, int *divisor)
 	}
 
 	*divisor = priv->base_speed_khz / khz;
-	LOG_DEBUG("Divisor for %d KHz with base clock of %d khz is %d",
+	LOG_DEBUG("Divisor for %u kHz with base clock of %" PRIu32 " kHz is %u",
 		khz,
 		priv->base_speed_khz,
 		*divisor);
@@ -627,14 +627,14 @@ static int esp_usb_jtag_khz(int khz, int *divisor)
 	return ERROR_OK;
 }
 
-static int esp_usb_jtag_speed(int divisor)
+static int esp_usb_jtag_set_speed(unsigned int divisor)
 {
 	if (divisor == 0) {
 		LOG_ERROR("esp_usb_jtag: Adaptive clocking is not supported.");
 		return ERROR_JTAG_NOT_IMPLEMENTED;
 	}
 
-	LOG_DEBUG("esp_usb_jtag: setting divisor %d", divisor);
+	LOG_DEBUG("esp_usb_jtag: setting divisor %u", divisor);
 	jtag_libusb_control_transfer(priv->usb_device,
 		LIBUSB_REQUEST_TYPE_VENDOR, VEND_JTAG_SETDIV, divisor, 0, NULL, 0, LIBUSB_TIMEOUT_MS, NULL);
 
@@ -767,9 +767,9 @@ struct adapter_driver esp_usb_adapter_driver = {
 
 	.init = esp_usb_jtag_init,
 	.quit = esp_usb_jtag_quit,
-	.speed_div = esp_usb_jtag_speed_div,
-	.speed = esp_usb_jtag_speed,
-	.khz = esp_usb_jtag_khz,
+	.convert_speed = esp_usb_jtag_convert_speed,
+	.set_speed = esp_usb_jtag_set_speed,
+	.get_real_speed = esp_usb_jtag_get_real_speed,
 
 	.jtag_ops = &esp_usb_jtag_interface,
 };

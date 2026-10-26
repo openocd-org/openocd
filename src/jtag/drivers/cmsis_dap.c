@@ -2187,26 +2187,14 @@ static int cmsis_dap_execute_queue(struct jtag_command *cmd_queue)
 	return retval2;
 }
 
-static int cmsis_dap_speed(int speed)
+static int cmsis_dap_speed(unsigned int speed_khz)
 {
-	if (speed == 0) {
+	if (speed_khz == 0) {
 		LOG_ERROR("RTCK not supported. Set nonzero \"adapter speed\".");
 		return ERROR_JTAG_NOT_IMPLEMENTED;
 	}
 
-	return cmsis_dap_cmd_dap_swj_clock(speed);
-}
-
-static int cmsis_dap_speed_div(int speed, int *khz)
-{
-	*khz = speed;
-	return ERROR_OK;
-}
-
-static int cmsis_dap_khz(int khz, int *jtag_speed)
-{
-	*jtag_speed = khz;
-	return ERROR_OK;
+	return cmsis_dap_cmd_dap_swj_clock(speed_khz);
 }
 
 static bool calculate_swo_prescaler(unsigned int traceclkin_freq,
@@ -2516,9 +2504,7 @@ struct adapter_driver cmsis_dap_adapter_driver = {
 	.init = cmsis_dap_init,
 	.quit = cmsis_dap_quit,
 	.reset = cmsis_dap_reset,
-	.speed = cmsis_dap_speed,
-	.khz = cmsis_dap_khz,
-	.speed_div = cmsis_dap_speed_div,
+	.set_speed = cmsis_dap_speed,
 	.config_trace = cmsis_dap_config_trace,
 	.poll_trace = cmsis_dap_poll_trace,
 

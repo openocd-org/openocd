@@ -1791,21 +1791,21 @@ static int xds110_execute_queue(struct jtag_command *cmd_queue)
 	return ERROR_OK;
 }
 
-static int xds110_speed(int speed)
+static int xds110_set_speed(unsigned int speed_khz)
 {
 	double freq_to_use;
 	uint32_t delay_count;
 	bool success;
 
-	if (speed == 0) {
+	if (speed_khz == 0) {
 		LOG_INFO("XDS110: RTCK not supported");
 		return ERROR_JTAG_NOT_IMPLEMENTED;
 	}
 
-	if (speed < XDS110_MIN_TCK_SPEED) {
+	if (speed_khz < XDS110_MIN_TCK_SPEED) {
 		LOG_INFO("XDS110: increase speed request: %d kHz to %d kHz minimum",
-			speed, XDS110_MIN_TCK_SPEED);
-		speed = XDS110_MIN_TCK_SPEED;
+			speed_khz, XDS110_MIN_TCK_SPEED);
+		speed_khz = XDS110_MIN_TCK_SPEED;
 	}
 
 	/* Older XDS110 firmware had inefficient scan routines and could only */
@@ -1813,21 +1813,21 @@ static int xds110_speed(int speed)
 	if (xds110.firmware < FAST_TCK_FIRMWARE_VERSION) {
 
 		/* Check for request for top speed or higher */
-		if (speed >= XDS110_MAX_SLOW_TCK_SPEED) {
+		if (speed_khz >= XDS110_MAX_SLOW_TCK_SPEED) {
 
 			/* Inform user that speed was adjusted down to max possible */
-			if (speed > XDS110_MAX_SLOW_TCK_SPEED) {
+			if (speed_khz > XDS110_MAX_SLOW_TCK_SPEED) {
 				LOG_INFO(
 					"XDS110: reduce speed request: %d kHz to %d kHz maximum",
-					speed, XDS110_MAX_SLOW_TCK_SPEED);
-				speed = XDS110_MAX_SLOW_TCK_SPEED;
+					speed_khz, XDS110_MAX_SLOW_TCK_SPEED);
+				speed_khz = XDS110_MAX_SLOW_TCK_SPEED;
 			}
 			delay_count = 0;
 
 		} else {
 
 			const double xds110_tck_pulse_increment = 66.0;
-			freq_to_use = speed * 1000; /* Hz */
+			freq_to_use = speed_khz * 1000; /* Hz */
 			delay_count = 0;
 
 			/* Calculate the delay count value */
@@ -1873,23 +1873,23 @@ static int xds110_speed(int speed)
 	/* and can now achieve a peak TCK frequency of 14000 kHz */
 	} else {
 
-		if (speed >= XDS110_MAX_FAST_TCK_SPEED) {
-			if (speed > XDS110_MAX_FAST_TCK_SPEED) {
+		if (speed_khz >= XDS110_MAX_FAST_TCK_SPEED) {
+			if (speed_khz > XDS110_MAX_FAST_TCK_SPEED) {
 				LOG_INFO(
 					"XDS110: reduce speed request: %d kHz to %d kHz maximum",
-					speed, XDS110_MAX_FAST_TCK_SPEED);
-				speed = XDS110_MAX_FAST_TCK_SPEED;
+					speed_khz, XDS110_MAX_FAST_TCK_SPEED);
+				speed_khz = XDS110_MAX_FAST_TCK_SPEED;
 			}
 			delay_count = 0;
-		} else if (speed >= 12000 && xds110.firmware >=
+		} else if (speed_khz >= 12000 && xds110.firmware >=
 			FAST_TCK_PLUS_FIRMWARE_VERSION) {
 			delay_count = FAST_TCK_DELAY_12000_KHZ;
-		} else if (speed >= 10000 && xds110.firmware >=
+		} else if (speed_khz >= 10000 && xds110.firmware >=
 			FAST_TCK_PLUS_FIRMWARE_VERSION) {
 			delay_count = FAST_TCK_DELAY_10000_KHZ;
-		} else if (speed >= 8500) {
+		} else if (speed_khz >= 8500) {
 			delay_count = FAST_TCK_DELAY_8500_KHZ;
-		} else if (speed >= 5500) {
+		} else if (speed_khz >= 5500) {
 			delay_count = FAST_TCK_DELAY_5500_KHZ;
 		} else {
 			/* Calculate the delay count to set the frequency */
@@ -1898,8 +1898,8 @@ static int xds110_speed(int speed)
 			const double m = 17100000.0; /* slope */
 			const double b = -1.02;      /* y-intercept */
 
-			freq_to_use = speed * 1000; /* Hz */
-			double period = 1.0/freq_to_use;
+			freq_to_use = speed_khz * 1000; /* Hz */
+			double period = 1.0 / freq_to_use;
 			double delay = m * period + b;
 
 			if (delay < 1.0)
@@ -1914,22 +1914,10 @@ static int xds110_speed(int speed)
 
 	if (success) {
 		xds110.delay_count = delay_count;
-		xds110.speed = speed;
+		xds110.speed = speed_khz;
 	}
 
 	return (success) ? ERROR_OK : ERROR_FAIL;
-}
-
-static int xds110_speed_div(int speed, int *khz)
-{
-	*khz = speed;
-	return ERROR_OK;
-}
-
-static int xds110_khz(int khz, int *jtag_speed)
-{
-	*jtag_speed = khz;
-	return ERROR_OK;
 }
 
 COMMAND_HANDLER(xds110_handle_info_command)
@@ -2010,9 +1998,7 @@ struct adapter_driver xds110_adapter_driver = {
 	.init = xds110_init,
 	.quit = xds110_quit,
 	.reset = xds110_reset,
-	.speed = xds110_speed,
-	.khz = xds110_khz,
-	.speed_div = xds110_speed_div,
+	.set_speed = xds110_set_speed,
 
 	.jtag_ops = &xds110_interface,
 	.swd_ops = &xds110_swd_driver,

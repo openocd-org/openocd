@@ -53,7 +53,7 @@ static uint16_t parport_port;
 static bool parport_write_exit_state;
 static char *parport_device_file;
 static uint32_t parport_toggling_time_ns = 1000;
-static int wait_states;
+static unsigned int wait_states;
 
 // Interface variables.
 static uint8_t dataport_value;
@@ -130,7 +130,7 @@ static int parport_write(int tck, int tms, int tdi)
 	set_pin_state(ADAPTER_GPIO_IDX_TMS, tms == 1);
 	set_pin_state(ADAPTER_GPIO_IDX_TDI, tdi == 1);
 
-	for (int i = 0; i < wait_states + 1; i++)
+	for (unsigned int i = 0; i < wait_states + 1; i++)
 		parport_write_data();
 
 	return ERROR_OK;
@@ -163,27 +163,27 @@ static int parport_led(bool on)
 	return ERROR_OK;
 }
 
-static int parport_speed(int speed)
+static int parport_set_speed(unsigned int delay)
 {
-	wait_states = speed;
+	wait_states = delay;
 	return ERROR_OK;
 }
 
-static int parport_khz(int khz, int *jtag_speed)
+static int parport_convert_speed(unsigned int khz, unsigned int *delay)
 {
 	if (!khz) {
 		LOG_ERROR("RCLK is not supported by the adapter");
 		return ERROR_FAIL;
 	}
 
-	*jtag_speed = 499999 / (khz * parport_toggling_time_ns);
+	*delay = 499999 / (khz * parport_toggling_time_ns);
 
 	return ERROR_OK;
 }
 
-static int parport_speed_div(int speed, int *khz)
+static int parport_get_real_speed(unsigned int delay, unsigned int *khz)
 {
-	uint32_t denominator = (speed + 1) * parport_toggling_time_ns;
+	uint32_t denominator = (delay + 1) * parport_toggling_time_ns;
 
 	*khz = (499999 + denominator) / denominator;
 
@@ -586,9 +586,9 @@ struct adapter_driver parport_adapter_driver = {
 	.init = parport_init,
 	.quit = parport_quit,
 	.reset = parport_reset,
-	.speed = parport_speed,
-	.khz = parport_khz,
-	.speed_div = parport_speed_div,
+	.convert_speed = parport_convert_speed,
+	.set_speed = parport_set_speed,
+	.get_real_speed = parport_get_real_speed,
 
 	.jtag_ops = &parport_interface,
 };

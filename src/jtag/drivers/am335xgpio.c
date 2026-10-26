@@ -292,27 +292,30 @@ static const struct bitbang_interface am335xgpio_bitbang = {
 	.blink = am335xgpio_blink
 };
 
-static int am335xgpio_khz(int khz, int *jtag_speed)
+static int am335xgpio_convert_speed(unsigned int speed_khz, unsigned int *clock_delay)
 {
-	if (!khz) {
+	if (!speed_khz) {
 		LOG_DEBUG("RCLK not supported");
 		return ERROR_FAIL;
 	}
-	*jtag_speed = speed_coeff / khz - speed_offset;
-	if (*jtag_speed < 0)
-		*jtag_speed = 0;
+
+	int delay = speed_coeff / speed_khz - speed_offset;
+	if (delay < 0)
+		delay = 0;
+
+	*clock_delay = delay;
 	return ERROR_OK;
 }
 
-static int am335xgpio_speed_div(int speed, int *khz)
+static int am335xgpio_get_real_speed(unsigned int clock_delay, unsigned int *speed_khz)
 {
-	*khz = speed_coeff / (speed + speed_offset);
+	*speed_khz = speed_coeff / (clock_delay + speed_offset);
 	return ERROR_OK;
 }
 
-static int am335xgpio_speed(int speed)
+static int am335xgpio_set_speed(unsigned int clock_delay)
 {
-	jtag_delay = speed;
+	jtag_delay = clock_delay;
 	return ERROR_OK;
 }
 
@@ -503,9 +506,9 @@ struct adapter_driver am335xgpio_adapter_driver = {
 	.init = am335xgpio_init,
 	.quit = am335xgpio_quit,
 	.reset = am335xgpio_reset,
-	.speed = am335xgpio_speed,
-	.khz = am335xgpio_khz,
-	.speed_div = am335xgpio_speed_div,
+	.convert_speed = am335xgpio_convert_speed,
+	.set_speed = am335xgpio_set_speed,
+	.get_real_speed = am335xgpio_get_real_speed,
 
 	.jtag_ops = &am335xgpio_interface,
 	.swd_ops = &bitbang_swd,

@@ -228,7 +228,7 @@ static void ft232r_reset(int trst, int srst)
 	ft232r_send_recv();
 }
 
-static int ft232r_speed(int divisor)
+static int ft232r_set_speed(unsigned int divisor)
 {
 	int baud = (divisor == 0) ? 3000000 :
 		(divisor == 1) ? 2000000 :
@@ -346,7 +346,7 @@ static int ft232r_quit(void)
 	return ERROR_OK;
 }
 
-static int ft232r_speed_div(int divisor, int *khz)
+static int ft232r_get_real_speed(unsigned int divisor, unsigned int *khz)
 {
 	/* Maximum 3 Mbaud for bit bang mode. */
 	if (divisor == 0)
@@ -358,7 +358,7 @@ static int ft232r_speed_div(int divisor, int *khz)
 	return ERROR_OK;
 }
 
-static int ft232r_khz(int khz, int *divisor)
+static int ft232r_convert_speed(unsigned int khz, unsigned int *divisor)
 {
 	if (khz == 0) {
 		LOG_DEBUG("RCLK not supported");
@@ -897,9 +897,9 @@ struct adapter_driver ft232r_adapter_driver = {
 
 	.init = ft232r_init,
 	.quit = ft232r_quit,
-	.speed = ft232r_speed,
-	.khz = ft232r_khz,
-	.speed_div = ft232r_speed_div,
+	.convert_speed = ft232r_convert_speed,
+	.set_speed = ft232r_set_speed,
+	.get_real_speed = ft232r_get_real_speed,
 
 	.jtag_ops = &ft232r_interface,
 };

@@ -5132,10 +5132,10 @@ static int stlink_dap_reset(int req_trst, int req_srst)
 }
 
 /** */
-static int stlink_dap_speed(int speed)
+static int stlink_dap_set_speed(unsigned int speed)
 {
 	if (speed == 0) {
-		LOG_ERROR("RTCK not supported. Set nonzero adapter_khz.");
+		LOG_ERROR("RTCK not supported. Set nonzero adapter speed");
 		return ERROR_JTAG_NOT_IMPLEMENTED;
 	}
 
@@ -5144,7 +5144,7 @@ static int stlink_dap_speed(int speed)
 }
 
 /** */
-static int stlink_dap_khz(int khz, int *jtag_speed)
+static int stlink_dap_convert_speed(unsigned int khz, unsigned int *jtag_speed)
 {
 	if (khz == 0) {
 		LOG_ERROR("RCLK not supported");
@@ -5152,13 +5152,6 @@ static int stlink_dap_khz(int khz, int *jtag_speed)
 	}
 
 	*jtag_speed = stlink_speed(stlink_dap_handle, khz, true);
-	return ERROR_OK;
-}
-
-/** */
-static int stlink_dap_speed_div(int speed, int *khz)
-{
-	*khz = speed;
 	return ERROR_OK;
 }
 
@@ -5191,9 +5184,9 @@ struct adapter_driver stlink_dap_adapter_driver = {
 	.init = stlink_dap_init,
 	.quit = stlink_dap_quit,
 	.reset = stlink_dap_reset,
-	.speed = stlink_dap_speed,
-	.khz = stlink_dap_khz,
-	.speed_div = stlink_dap_speed_div,
+	.convert_speed = stlink_dap_convert_speed,
+	.set_speed = stlink_dap_set_speed,
+	.get_real_speed = adapter_copy_real_speed,
 	.config_trace = stlink_dap_config_trace,
 	.poll_trace = stlink_dap_trace_read,
 

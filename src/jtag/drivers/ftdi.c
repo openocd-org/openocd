@@ -343,36 +343,36 @@ static void move_to_state(enum tap_state goal_state)
 		ftdi_jtag_mode);
 }
 
-static int ftdi_speed(int speed)
+static int ftdi_set_speed(unsigned int speed_hz)
 {
 	int retval;
-	retval = mpsse_set_frequency(mpsse_ctx, speed);
+	retval = mpsse_set_frequency(mpsse_ctx, speed_hz);
 
 	if (retval < 0) {
 		LOG_ERROR("couldn't set FTDI TCK speed");
 		return retval;
 	}
 
-	if (!swd_mode && speed >= 10000000 && ftdi_jtag_mode != JTAG_MODE_ALT)
+	if (!swd_mode && speed_hz >= 10000000 && ftdi_jtag_mode != JTAG_MODE_ALT)
 		LOG_INFO("ftdi: if you experience problems at higher adapter clocks, try "
 			 "the command \"ftdi tdo_sample_edge falling\"");
 	return ERROR_OK;
 }
 
-static int ftdi_speed_div(int speed, int *khz)
+static int ftdi_get_real_speed(unsigned int speed_hz, unsigned int *khz)
 {
-	*khz = speed / 1000;
+	*khz = speed_hz / 1000;
 	return ERROR_OK;
 }
 
-static int ftdi_khz(int khz, int *jtag_speed)
+static int ftdi_convert_speed(unsigned int khz, unsigned int *speed_hz)
 {
 	if (khz == 0 && !mpsse_is_high_speed(mpsse_ctx)) {
 		LOG_DEBUG("RCLK not supported");
 		return ERROR_FAIL;
 	}
 
-	*jtag_speed = khz * 1000;
+	*speed_hz = khz * 1000;
 	return ERROR_OK;
 }
 
@@ -1701,9 +1701,9 @@ struct adapter_driver ftdi_adapter_driver = {
 	.init = ftdi_initialize,
 	.quit = ftdi_quit,
 	.reset = ftdi_reset,
-	.speed = ftdi_speed,
-	.khz = ftdi_khz,
-	.speed_div = ftdi_speed_div,
+	.convert_speed = ftdi_convert_speed,
+	.set_speed = ftdi_set_speed,
+	.get_real_speed = ftdi_get_real_speed,
 
 	.jtag_ops = &ftdi_interface,
 	.swd_ops = &ftdi_swd,

@@ -83,26 +83,26 @@ static const struct bitbang_interface dummy_bitbang = {
 		.blink = &dummy_led,
 	};
 
-static int dummy_khz(int khz, int *jtag_speed)
+static int dummy_convert_speed(unsigned int khz, unsigned int *divisor)
 {
 	if (khz == 0)
-		*jtag_speed = 0;
+		*divisor = 0;
 	else
-		*jtag_speed = 64000/khz;
+		*divisor = 64000 / khz;
 	return ERROR_OK;
 }
 
-static int dummy_speed_div(int speed, int *khz)
+static int dummy_get_real_speed(unsigned int divisor, unsigned int *khz)
 {
-	if (speed == 0)
+	if (divisor == 0)
 		*khz = 0;
 	else
-		*khz = 64000/speed;
+		*khz = 64000 / divisor;
 
 	return ERROR_OK;
 }
 
-static int dummy_speed(int speed)
+static int dummy_set_speed(unsigned int divisor)
 {
 	return ERROR_OK;
 }
@@ -147,9 +147,9 @@ struct adapter_driver dummy_adapter_driver = {
 	.init = &dummy_init,
 	.quit = &dummy_quit,
 	.reset = &dummy_reset,
-	.speed = &dummy_speed,
-	.khz = &dummy_khz,
-	.speed_div = &dummy_speed_div,
+	.convert_speed = &dummy_convert_speed,
+	.set_speed = &dummy_set_speed,
+	.get_real_speed = &dummy_get_real_speed,
 
 	.jtag_ops = &dummy_interface,
 };

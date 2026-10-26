@@ -325,11 +325,11 @@ static int jlink_execute_queue(struct jtag_command *cmd_queue)
 	return jlink_flush();
 }
 
-static int jlink_speed(int speed)
+static int jlink_set_speed(unsigned int speed_khz)
 {
 	int ret;
 	struct jaylink_speed tmp;
-	int max_speed;
+	unsigned int max_speed;
 
 	if (jaylink_has_cap(caps, JAYLINK_DEV_CAP_GET_SPEEDS)) {
 		ret = jaylink_get_speeds(devh, &tmp);
@@ -346,40 +346,26 @@ static int jlink_speed(int speed)
 		max_speed = JLINK_MAX_SPEED;
 	}
 
-	if (!speed) {
+	if (!speed_khz) {
 		if (!jaylink_has_cap(caps, JAYLINK_DEV_CAP_ADAPTIVE_CLOCKING)) {
 			LOG_ERROR("Adaptive clocking is not supported by the device");
 			return ERROR_JTAG_NOT_IMPLEMENTED;
 		}
 
-		speed = JAYLINK_SPEED_ADAPTIVE_CLOCKING;
-	} else if (speed > max_speed) {
-		LOG_INFO("Reduced speed from %d kHz to %d kHz (maximum)", speed,
+		speed_khz = JAYLINK_SPEED_ADAPTIVE_CLOCKING;
+	} else if (speed_khz > max_speed) {
+		LOG_INFO("Reduced speed from %d kHz to %d kHz (maximum)", speed_khz,
 			max_speed);
-		speed = max_speed;
+		speed_khz = max_speed;
 	}
 
-	ret = jaylink_set_speed(devh, speed);
+	ret = jaylink_set_speed(devh, speed_khz);
 
 	if (ret != JAYLINK_OK) {
 		LOG_ERROR("jaylink_set_speed() failed: %s",
 			jaylink_strerror(ret));
 		return ERROR_JTAG_DEVICE_ERROR;
 	}
-
-	return ERROR_OK;
-}
-
-static int jlink_speed_div(int speed, int *khz)
-{
-	*khz = speed;
-
-	return ERROR_OK;
-}
-
-static int jlink_khz(int khz, int *jtag_speed)
-{
-	*jtag_speed = khz;
 
 	return ERROR_OK;
 }
@@ -869,7 +855,7 @@ static int jlink_init(void)
 	jtag_sleep(3000);
 	jlink_tap_init();
 
-	jlink_speed(adapter_get_speed_khz());
+	jlink_set_speed(adapter_get_speed_khz());
 
 	if (iface == JAYLINK_TIF_JTAG) {
 		/*
@@ -2348,9 +2334,7 @@ struct adapter_driver jlink_adapter_driver = {
 	.init = &jlink_init,
 	.quit = &jlink_quit,
 	.reset = &jlink_reset_safe,
-	.speed = &jlink_speed,
-	.khz = &jlink_khz,
-	.speed_div = &jlink_speed_div,
+	.set_speed = &jlink_set_speed,
 	.config_trace = &config_trace,
 	.poll_trace = &poll_trace,
 
