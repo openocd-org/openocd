@@ -340,6 +340,20 @@ int interface_jtag_add_sleep(uint32_t us)
 	return ERROR_OK;
 }
 
+int interface_cjtag_add_escape_seq(unsigned int tms_edges)
+{
+	struct jtag_command *cmd = cmd_queue_alloc(sizeof(struct jtag_command));
+
+	jtag_queue_command(cmd);
+
+	cmd->type = CJTAG_ESCAPE_SEQ;
+
+	cmd->cmd.cjtag_escape_seq = cmd_queue_alloc(sizeof(struct cjtag_escape_seq_command));
+	cmd->cmd.cjtag_escape_seq->tms_edges = tms_edges;
+
+	return ERROR_OK;
+}
+
 /* add callback to end of queue */
 static void interface_jtag_add_callback4(jtag_callback_t callback,
 		jtag_callback_data_t data0, jtag_callback_data_t data1,

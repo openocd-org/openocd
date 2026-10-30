@@ -578,6 +578,14 @@ static inline bool cjtag_is_advanced_proto(void)
 	return cjtag_get_scfmt() > JSCAN3;
 }
 
+/**
+ * Adds cJTAG TAP.7 escape sequence to queue.
+ * @param tms_edges The number of TMS/TMSC signal edges toggled
+ * while keeping TCK/TCKC high
+ * @returns ERROR_OK on success, or an error code on failure.
+ */
+int cjtag_add_escape_seq(unsigned int tms_edges);
+
 /*
  * The JTAG subsystem defines a number of error codes,
  * using codes between -100 and -199.

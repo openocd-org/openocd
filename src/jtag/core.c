@@ -623,6 +623,21 @@ int cjtag_set_scfmt(enum cjtag_scfmt scfmt)
 	return ERROR_OK;
 }
 
+int cjtag_add_escape_seq(unsigned int tms_edges)
+{
+	int retval = interface_cjtag_add_escape_seq(tms_edges);
+	if (retval != ERROR_OK)
+		return retval;
+
+	if (tms_edges >= 8) {
+		cmd_queue_cur_state = TAP_RESET;
+	} else {
+		bool tmsc = cmd_queue_cur_state == TAP_RESET;
+		cmd_queue_cur_state = tap_state_transition(cmd_queue_cur_state, tmsc);
+	}
+	return ERROR_OK;
+}
+
 static int adapter_system_reset(int req_srst)
 {
 	int retval;
@@ -1023,6 +1038,10 @@ int default_interface_jtag_execute_queue(void)
 			break;
 		case JTAG_TMS:
 			LOG_DEBUG_IO("JTAG TMS (TODO)");
+			break;
+		case CJTAG_ESCAPE_SEQ:
+			LOG_DEBUG_IO("CJTAG ESCAPE SEQ %u",
+						cmd->cmd.cjtag_escape_seq->tms_edges);
 			break;
 		default:
 			LOG_ERROR("Unknown JTAG command: %d", cmd->type);

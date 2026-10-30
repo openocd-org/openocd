@@ -56,6 +56,7 @@ int interface_jtag_add_runtest(unsigned int num_cycles, enum tap_state endstate)
 
 int interface_add_tms_seq(unsigned int num_bits,
 		const uint8_t *bits, enum tap_state state);
+int interface_cjtag_add_escape_seq(unsigned int tms_cycles);
 
 /**
  * This drives the actual srst and trst pins. srst will always be 0

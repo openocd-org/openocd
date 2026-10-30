@@ -105,6 +105,13 @@ struct tms_command {
 	const uint8_t *bits;
 };
 
+struct cjtag_escape_seq_command {
+	/**
+	 * The number of TMS/TMSC signal edges toggled
+	 * while keeping TCK/TCKC high */
+	unsigned int tms_edges;
+};
+
 /**
  * Defines a container type that hold a pointer to a JTAG command
  * structure of any defined type.
@@ -119,6 +126,7 @@ union jtag_command_container {
 	struct end_state_command *end_state;
 	struct sleep_command *sleep;
 	struct tms_command *tms;
+	struct cjtag_escape_seq_command *cjtag_escape_seq;
 };
 
 /**
@@ -141,6 +149,7 @@ enum jtag_command_type {
 	JTAG_SLEEP        = 7,
 	JTAG_STABLECLOCKS = 8,
 	JTAG_TMS          = 9,
+	CJTAG_ESCAPE_SEQ  = 10,
 };
 
 struct jtag_command {
