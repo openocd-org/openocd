@@ -551,6 +551,33 @@ void jtag_check_value_mask(struct scan_field *field, uint8_t *value, uint8_t *ma
 
 void jtag_sleep(uint32_t us);
 
+enum cjtag_scfmt {
+	JSCAN0,		// classic 4-wire JTAG, IEEE 1149.1
+	// IEEE 1149.7 optons follow:
+	JSCAN3,		// classic 4-wire JTAG compatible with Star-4 topology
+	OSCAN1 = 9,	// 2-wire optimized mode 1 (mandatory advanced format)
+	OSCAN2,
+};
+
+/** Get the currently selected cJTAG scan format */
+enum cjtag_scfmt cjtag_get_scfmt(void);
+
+/**
+ * Set cJTAG scan format
+ * If the adapter is connected, changes the format immediately.
+ *
+ * @param fmt the scan format to select
+ * @returns ERROR_OK on success, or an error code on failure.
+ */
+int cjtag_set_scfmt(enum cjtag_scfmt scfmt);
+
+/** Convenience test if the currently selected cJTAG scan format
+ *  is related to an advanced protocol */
+static inline bool cjtag_is_advanced_proto(void)
+{
+	return cjtag_get_scfmt() > JSCAN3;
+}
+
 /*
  * The JTAG subsystem defines a number of error codes,
  * using codes between -100 and -199.

@@ -205,6 +205,18 @@ struct jtag_interface {
 	 */
 
 	int (*execute_queue)(struct jtag_command *cmd_queue);
+
+	/**
+	 * Set cJTAG scan format
+	 * Not called until the driver is initialized.
+	 * During the driver init get the format by cjtag_get_scfmt()
+	 * If the adapter does not support changing the format on the fly
+	 * leave NULL.
+	 *
+	 * @param fmt the scan format immediately switch to.
+	 * @returns ERROR_OK on success, or an error code on failure.
+	 */
+	int (*set_cjtag_scfmt)(enum cjtag_scfmt fmt);
 };
 
 /**

@@ -99,6 +99,8 @@ static unsigned int jtag_ntrst_delay;/* default to no nTRST delay */
 static unsigned int adapter_nsrst_assert_width;	/* width of assertion */
 static unsigned int jtag_ntrst_assert_width;	/* width of assertion */
 
+static enum cjtag_scfmt cjtag_scfmt;
+
 /**
  * Contains a single callback along with a pointer that will be passed
  * when an event occurs.
@@ -598,6 +600,27 @@ void jtag_add_clocks(unsigned int num_cycles)
 		jtag_checks();
 		jtag_set_error(interface_jtag_add_clocks(num_cycles));
 	}
+}
+
+enum cjtag_scfmt cjtag_get_scfmt(void)
+{
+	return cjtag_scfmt;
+}
+
+int cjtag_set_scfmt(enum cjtag_scfmt scfmt)
+{
+	if (!is_adapter_initialized())
+		return ERROR_OK;
+
+	if (!adapter_driver->jtag_ops->set_cjtag_scfmt)
+		return ERROR_JTAG_NOT_IMPLEMENTED;
+
+	int retval = adapter_driver->jtag_ops->set_cjtag_scfmt(scfmt);
+	if (retval != ERROR_OK)
+		return retval;
+
+	cjtag_scfmt = scfmt;
+	return ERROR_OK;
 }
 
 static int adapter_system_reset(int req_srst)
