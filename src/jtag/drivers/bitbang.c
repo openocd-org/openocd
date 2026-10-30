@@ -57,9 +57,14 @@ const struct bitbang_interface *bitbang_interface;
  * "reset halt" will fail to halt.
  *
  */
-#define CLOCK_IDLE() 0
+#define CLOCK_IDLE 0
 
 /* The bitbang driver leaves the TCK 0 when in idle */
+static int bitbang_set_clock_to_idle(void)
+{
+	return bitbang_interface->write(CLOCK_IDLE, 1, 0);
+}
+
 static void bitbang_end_state(enum tap_state state)
 {
 	assert(tap_is_state_stable(state));
@@ -79,8 +84,6 @@ static int bitbang_state_move(int skip)
 		if (bitbang_interface->write(1, tms, 0) != ERROR_OK)
 			return ERROR_FAIL;
 	}
-	if (bitbang_interface->write(CLOCK_IDLE(), tms, 0) != ERROR_OK)
-		return ERROR_FAIL;
 
 	tap_set_state(tap_get_end_state());
 	return ERROR_OK;
@@ -105,8 +108,6 @@ static int bitbang_execute_tms(struct jtag_command *cmd)
 		if (bitbang_interface->write(1, tms, 0) != ERROR_OK)
 			return ERROR_FAIL;
 	}
-	if (bitbang_interface->write(CLOCK_IDLE(), tms, 0) != ERROR_OK)
-		return ERROR_FAIL;
 
 	return ERROR_OK;
 }
@@ -140,9 +141,6 @@ static int bitbang_path_move(struct pathmove_command *cmd)
 		num_states--;
 	}
 
-	if (bitbang_interface->write(CLOCK_IDLE(), tms, 0) != ERROR_OK)
-		return ERROR_FAIL;
-
 	tap_set_end_state(tap_get_state());
 	return ERROR_OK;
 }
@@ -165,8 +163,6 @@ static int bitbang_runtest(unsigned int num_cycles)
 		if (bitbang_interface->write(1, 0, 0) != ERROR_OK)
 			return ERROR_FAIL;
 	}
-	if (bitbang_interface->write(CLOCK_IDLE(), 0, 0) != ERROR_OK)
-		return ERROR_FAIL;
 
 	/* finish in end_state */
 	bitbang_end_state(saved_end_state);
@@ -365,8 +361,15 @@ int bitbang_execute_queue(struct jtag_command *cmd_queue)
 			break;
 		case JTAG_SLEEP:
 			LOG_DEBUG_IO("sleep %" PRIu32, cmd->cmd.sleep->us);
-			if (bitbang_interface->flush && (bitbang_interface->flush() != ERROR_OK))
-				return ERROR_FAIL;
+
+			retval = bitbang_set_clock_to_idle();
+
+			if (bitbang_interface->flush) {
+				int retval2 = bitbang_interface->flush();
+				if (retval == ERROR_OK)
+					retval = retval2;
+			}
+
 			bitbang_sleep(cmd->cmd.sleep->us);
 			break;
 		case JTAG_TMS:
@@ -378,13 +381,18 @@ int bitbang_execute_queue(struct jtag_command *cmd_queue)
 		}
 		cmd = cmd->next;
 	}
+
+	int retval2 = bitbang_set_clock_to_idle();
+	if (retval == ERROR_OK)
+		retval = retval2;
+
 	if (bitbang_interface->blink) {
 		if (bitbang_interface->blink(false) != ERROR_OK)
 			return ERROR_FAIL;
 	}
 
 	if (bitbang_interface->flush) {
-		int retval2 = bitbang_interface->flush();
+		retval2 = bitbang_interface->flush();
 		if (retval == ERROR_OK)
 			retval = retval2;
 	}
