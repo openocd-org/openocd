@@ -5707,6 +5707,7 @@ static int riscv013_invalidate_cached_progbuf(struct target *target)
 
 static int riscv013_execute_progbuf(struct target *target, uint32_t *cmderr)
 {
+	*cmderr = CMDERR_NONE;
 	if (dm013_select_target(target) != ERROR_OK)
 		return ERROR_FAIL;
 	uint32_t run_program = 0;
