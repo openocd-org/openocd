@@ -52,7 +52,7 @@ static int gatemate_add_byte_to_bitfile(struct gatemate_bit_file *bit_file, uint
 static int gatemate_read_cfg_line(struct gatemate_bit_file *bit_file, const char *line_buffer, size_t nread)
 {
 	for (size_t idx = 0; idx < nread; ++idx) {
-		if (line_buffer[idx] == ' ') {
+		if (line_buffer[idx] == ' ' || line_buffer[idx] == '\n') {
 			continue;
 		} else if (line_buffer[idx] == 0) {
 			break;
@@ -76,42 +76,6 @@ static int gatemate_read_cfg_line(struct gatemate_bit_file *bit_file, const char
 	return ERROR_OK;
 }
 
-static int gatemate_getline(char **buffer, size_t *buf_size, FILE *input_file)
-{
-	const size_t chunk_size = 32;
-	if (!*buffer)
-		*buf_size = 0;
-
-	size_t read = 0;
-	do {
-		if (read + 1 > *buf_size) {
-			char *new_buffer;
-			if (*buffer)
-				new_buffer = realloc(*buffer, *buf_size + chunk_size);
-			else
-				new_buffer = malloc(chunk_size);
-			if (!new_buffer) {
-				LOG_ERROR("Out of memory");
-				return -1;
-			}
-			*buffer = new_buffer;
-			*buf_size += chunk_size;
-		}
-
-		int c = fgetc(input_file);
-		if ((c == EOF && read) || (char)c == '\n') {
-			(*buffer)[read++] = 0;
-			return read;
-		} else if (c == EOF) {
-			return -1;
-		}
-
-		(*buffer)[read++] = (char)c;
-	} while (1);
-
-	return -1;
-}
-
 static int gatemate_read_cfg_file(struct gatemate_bit_file *bit_file, const char *filename)
 {
 	FILE *input_file = fopen(filename, "r");
@@ -125,7 +89,7 @@ static int gatemate_read_cfg_file(struct gatemate_bit_file *bit_file, const char
 	char *line_buffer = NULL;
 	size_t buffer_length = 0;
 	int nread;
-	while (((nread = gatemate_getline(&line_buffer, &buffer_length, input_file)) != -1) && (retval == ERROR_OK))
+	while (((nread = getline(&line_buffer, &buffer_length, input_file)) != -1) && (retval == ERROR_OK))
 		retval = gatemate_read_cfg_line(bit_file, line_buffer, (size_t)nread);
 
 	if (line_buffer)
