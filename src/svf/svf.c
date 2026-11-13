@@ -217,7 +217,6 @@ static size_t svf_read_line_size;
 static char *svf_command_buffer;
 static size_t svf_command_buffer_size;
 static int svf_line_number;
-static int svf_getline(char **lineptr, size_t *n, FILE *stream);
 
 #define SVF_MAX_BUFFER_SIZE_TO_COMMIT   (1024 * 1024)
 static uint8_t *svf_tdi_buffer, *svf_tdo_buffer, *svf_mask_buffer;
@@ -562,10 +561,8 @@ COMMAND_HANDLER(handle_svf_command)
 
 	if (svf_progress_enabled) {
 		/* Count total lines in file. */
-		while (!feof(svf_fd)) {
-			svf_getline(&svf_command_buffer, &svf_command_buffer_size, svf_fd);
+		while (getline(&svf_command_buffer, &svf_command_buffer_size, svf_fd) > 0)
 			svf_total_lines++;
-		}
 		if (fseek(svf_fd, 0, SEEK_SET) != 0) {
 			command_print(CMD, "failed to rewind svf file");
 			ret = ERROR_FAIL;
@@ -663,36 +660,6 @@ free_all:
 	return ret;
 }
 
-static int svf_getline(char **lineptr, size_t *n, FILE *stream)
-{
-#define MIN_CHUNK 16	/* Buffer is increased by this size each time as required */
-	size_t i = 0;
-
-	if (!*lineptr) {
-		*n = MIN_CHUNK;
-		*lineptr = malloc(*n);
-		if (!*lineptr)
-			return -1;
-	}
-
-	(*lineptr)[0] = fgetc(stream);
-	while ((*lineptr)[i] != '\n') {
-		(*lineptr)[++i] = fgetc(stream);
-		if (feof(stream)) {
-			(*lineptr)[0] = 0;
-			return -1;
-		}
-		if ((i + 2) > *n) {
-			*n += MIN_CHUNK;
-			*lineptr = realloc(*lineptr, *n);
-		}
-	}
-
-	(*lineptr)[++i] = 0;
-
-	return sizeof(*lineptr);
-}
-
 #define SVFP_CMD_INC_CNT 1024
 static int svf_read_command_from_file(FILE *fd)
 {
@@ -701,7 +668,7 @@ static int svf_read_command_from_file(FILE *fd)
 	size_t cmd_pos = 0;
 	int cmd_ok = 0, slash = 0;
 
-	if (svf_getline(&svf_read_line, &svf_read_line_size, svf_fd) <= 0)
+	if (getline(&svf_read_line, &svf_read_line_size, svf_fd) <= 0)
 		return ERROR_FAIL;
 	svf_line_number++;
 	ch = svf_read_line[0];
@@ -709,7 +676,7 @@ static int svf_read_command_from_file(FILE *fd)
 		switch (ch) {
 		case '!':
 			slash = 0;
-			if (svf_getline(&svf_read_line, &svf_read_line_size, svf_fd) <= 0)
+			if (getline(&svf_read_line, &svf_read_line_size, svf_fd) <= 0)
 				return ERROR_FAIL;
 			svf_line_number++;
 			i = -1;
@@ -717,8 +684,7 @@ static int svf_read_command_from_file(FILE *fd)
 		case '/':
 			if (++slash == 2) {
 				slash = 0;
-				if (svf_getline(&svf_read_line, &svf_read_line_size,
-					svf_fd) <= 0)
+				if (getline(&svf_read_line, &svf_read_line_size, svf_fd) <= 0)
 					return ERROR_FAIL;
 				svf_line_number++;
 				i = -1;
@@ -730,7 +696,7 @@ static int svf_read_command_from_file(FILE *fd)
 			break;
 		case '\n':
 			svf_line_number++;
-			if (svf_getline(&svf_read_line, &svf_read_line_size, svf_fd) <= 0)
+			if (getline(&svf_read_line, &svf_read_line_size, svf_fd) <= 0)
 				return ERROR_FAIL;
 			i = -1;
 			/* fallthrough */
