@@ -88,6 +88,8 @@ AC_HEADER_STDBOOL
 
 AC_C_BIGENDIAN
 
+AC_CHECK_FUNCS([getdelim])
+AC_CHECK_FUNCS([getline])
 AC_CHECK_FUNCS([strndup])
 AC_CHECK_FUNCS([strnlen])
 AC_CHECK_FUNCS([clock_gettime])
@@ -725,6 +727,9 @@ AM_CONDITIONAL([USE_LIBGPIOD], [test "x$use_libgpiod" = "xyes"])
 AM_CONDITIONAL([USE_HIDAPI], [test "x$use_hidapi" = "xyes"])
 AM_CONDITIONAL([USE_LIBJAYLINK], [test "x$use_libjaylink" = "xyes"])
 AM_CONDITIONAL([HAVE_CAPSTONE], [test "x$enable_capstone" != "xno"])
+
+AM_CONDITIONAL([REPLACE_GETDELIM], [test "x$ac_cv_func_getdelim" != "xyes"])
+AM_CONDITIONAL([REPLACE_GETLINE], [test "x$ac_cv_func_getline" != "xyes"])
 
 AM_CONDITIONAL([INTERNAL_JIMTCL], [test "x$use_internal_jimtcl" = "xyes"])
 AM_CONDITIONAL([HAVE_JIMTCL_PKG_CONFIG], [test "x$have_jimtcl_pkg_config" = "xyes"])

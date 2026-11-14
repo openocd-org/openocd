@@ -17,6 +17,16 @@
 #include <stdint.h>
 #include <helper/system.h>
 
+#ifndef HAVE_GETDELIM
+ssize_t
+getdelim(char **buf, size_t *bufsiz, int delimiter, FILE *fp);
+#endif
+
+#ifndef HAVE_GETLINE
+ssize_t
+getline(char **buf, size_t *bufsiz, FILE *fp);
+#endif
+
 /* MIN,MAX macros */
 #ifndef MIN
 #define MIN(a, b) (((a) < (b)) ? (a) : (b))
