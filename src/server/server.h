@@ -19,7 +19,7 @@
 #endif
 
 #include <helper/log.h>
-#include <helper/replacements.h>
+#include <replacements/replacements.h>
 
 #ifdef HAVE_NETINET_IN_H
 #include <netinet/in.h>

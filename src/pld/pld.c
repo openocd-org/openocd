@@ -12,7 +12,7 @@
 #include "pld.h"
 #include <sys/stat.h>
 #include <helper/log.h>
-#include <helper/replacements.h>
+#include <replacements/replacements.h>
 #include <helper/time_support.h>
 
 

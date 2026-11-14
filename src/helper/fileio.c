@@ -18,7 +18,7 @@
 #include "log.h"
 #include "configuration.h"
 #include "fileio.h"
-#include "replacements.h"
+#include "replacements/replacements.h"
 
 struct fileio {
 	char *url;

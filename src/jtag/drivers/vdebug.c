@@ -50,7 +50,7 @@
 #include "target/target.h"
 #include "target/arm_adi_v5.h"
 #include "helper/time_support.h"
-#include "helper/replacements.h"
+#include "replacements/replacements.h"
 #include "helper/log.h"
 #include "helper/list.h"
 

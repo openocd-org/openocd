@@ -14,7 +14,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <time.h>
-#include "helper/replacements.h"
+#include "replacements/replacements.h"
 #include <server/server.h>
 
 /*

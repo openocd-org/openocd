@@ -14,7 +14,7 @@
 
 #include "configuration.h"
 #include "log.h"
-#include "replacements.h"
+#include "replacements/replacements.h"
 
 static size_t num_config_files;
 static char **config_file_names;

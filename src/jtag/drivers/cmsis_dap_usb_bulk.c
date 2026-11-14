@@ -27,7 +27,7 @@
 #include <helper/system.h>
 #include <libusb.h>
 #include <helper/log.h>
-#include <helper/replacements.h>
+#include <replacements/replacements.h>
 #include <jtag/jtag.h>	/* ERROR_JTAG_DEVICE_ERROR only */
 
 #include "cmsis_dap.h"

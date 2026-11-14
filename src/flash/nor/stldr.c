@@ -10,7 +10,6 @@
 #ifdef HAVE_CONFIG_H
 #include "config.h"
 #endif
-#include <helper/replacements.h>
 
 #ifdef HAVE_ELF_H
 #include <elf.h>
@@ -19,6 +18,7 @@
 #include <helper/align.h>
 #include <target/algorithm.h>
 #include <helper/binarybuffer.h>
+#include <replacements/replacements.h>
 #include <target/breakpoints.h>
 #include <target/cortex_m.h>
 #include <sys/stat.h>

@@ -21,7 +21,7 @@
 #define OPENOCD_TARGET_TARGET_H
 
 #include <helper/list.h>
-#include "helper/replacements.h"
+#include "replacements/replacements.h"
 #include "helper/system.h"
 #include <helper/types.h>
 #include <jim.h>

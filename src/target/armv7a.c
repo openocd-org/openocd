@@ -10,7 +10,7 @@
 #include "config.h"
 #endif
 
-#include <helper/replacements.h>
+#include <replacements/replacements.h>
 
 #include "armv7a.h"
 #include "armv7a_mmu.h"

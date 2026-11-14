@@ -34,7 +34,7 @@
 #include <helper/bits.h>
 #include <helper/list.h>
 #include <helper/log.h>
-#include <helper/replacements.h>
+#include <replacements/replacements.h>
 #include <transport/transport.h>
 
 extern struct command_context *global_cmd_ctx;

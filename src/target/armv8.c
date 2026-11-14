@@ -11,7 +11,7 @@
 #include "config.h"
 #endif
 
-#include <helper/replacements.h>
+#include <replacements/replacements.h>
 
 #include "armv8.h"
 

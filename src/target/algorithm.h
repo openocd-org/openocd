@@ -9,7 +9,7 @@
 #define OPENOCD_TARGET_ALGORITHM_H
 
 #include "helper/types.h"
-#include "helper/replacements.h"
+#include "replacements/replacements.h"
 
 enum param_direction {
 	PARAM_IN,

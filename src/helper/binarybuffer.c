@@ -12,7 +12,7 @@
 #include "config.h"
 #endif
 
-#include "helper/replacements.h"
+#include "replacements/replacements.h"
 #include "log.h"
 #include "binarybuffer.h"
 

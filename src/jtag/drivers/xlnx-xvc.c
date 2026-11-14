@@ -25,7 +25,7 @@
 #include <jtag/commands.h>
 #include <jtag/interface.h>
 #include <jtag/swd.h>
-#include <helper/replacements.h>
+#include <replacements/replacements.h>
 #include <helper/bits.h>
 
 /* Available only from kernel v4.10 */

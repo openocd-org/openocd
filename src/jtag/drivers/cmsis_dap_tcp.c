@@ -50,7 +50,7 @@
 
 #include "helper/command.h"
 #include "helper/log.h"
-#include "helper/replacements.h"
+#include "replacements/replacements.h"
 #include "helper/system.h"
 #include "helper/time_support.h"
 #include "cmsis_dap.h"

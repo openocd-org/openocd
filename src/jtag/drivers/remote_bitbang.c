@@ -17,7 +17,7 @@
 #include <netinet/tcp.h>
 #endif
 #include "helper/system.h"
-#include "helper/replacements.h"
+#include "replacements/replacements.h"
 #include <jtag/interface.h>
 #include "bitbang.h"
 

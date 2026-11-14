@@ -25,7 +25,7 @@
 #include <netinet/tcp.h>
 #endif
 
-#include "helper/replacements.h"
+#include "replacements/replacements.h"
 
 #define NO_TAP_SHIFT	0
 #define TAP_SHIFT	1

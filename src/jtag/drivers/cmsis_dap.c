@@ -28,7 +28,7 @@
 #endif
 
 #include <transport/transport.h>
-#include "helper/replacements.h"
+#include "replacements/replacements.h"
 #include <jtag/adapter.h>
 #include <jtag/swd.h>
 #include <jtag/interface.h>

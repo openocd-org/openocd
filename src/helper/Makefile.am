@@ -12,7 +12,6 @@ noinst_LTLIBRARIES += %D%/libhelper.la
 	%D%/command.c \
 	%D%/crc32.c \
 	%D%/time_support.c \
-	%D%/replacements.c \
 	%D%/fileio.c \
 	%D%/util.c \
 	%D%/jep106.c \
@@ -32,7 +31,6 @@ noinst_LTLIBRARIES += %D%/libhelper.la
 	%D%/command.h \
 	%D%/crc32.h \
 	%D%/time_support.h \
-	%D%/replacements.h \
 	%D%/string_choices.h \
 	%D%/fileio.h \
 	%D%/system.h \

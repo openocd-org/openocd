@@ -49,7 +49,7 @@
 #include <jtag/swd.h>
 #include <jtag/adapter.h>
 #include <helper/time_support.h>
-#include <helper/replacements.h>
+#include <replacements/replacements.h>
 #include <helper/list.h>
 #include <helper/binarybuffer.h>
 #include <helper/align.h>

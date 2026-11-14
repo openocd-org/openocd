@@ -17,7 +17,7 @@
 
 #include "log.h"
 #include "command.h"
-#include "replacements.h"
+#include "replacements/replacements.h"
 #include "time_support.h"
 #include <server/gdb_server.h>
 #include <server/server.h>

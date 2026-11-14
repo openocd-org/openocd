@@ -29,7 +29,7 @@
 #include <jtag/swd.h>
 #include <jtag/commands.h>
 #include <jtag/adapter.h>
-#include <helper/replacements.h>
+#include <replacements/replacements.h>
 #include <target/cortex_m.h>
 
 #include <libjaylink/libjaylink.h>

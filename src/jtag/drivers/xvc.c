@@ -22,7 +22,7 @@
 #include <winsock2.h>
 #endif
 #include "helper/bits.h"
-#include "helper/replacements.h"
+#include "replacements/replacements.h"
 #include <jtag/interface.h>
 #include <jtag/commands.h>
 #include "helper/log.h"

@@ -14,7 +14,7 @@
 #include <helper/binarybuffer.h>
 #include <helper/command.h>
 #include <helper/log.h>
-#include <helper/replacements.h>
+#include <replacements/replacements.h>
 
 #ifndef DEBUG_JTAG_IOZ
 #define DEBUG_JTAG_IOZ 64
