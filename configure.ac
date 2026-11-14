@@ -53,11 +53,6 @@ AC_SEARCH_LIBS([clock_gettime], [rt])
 
 AC_CHECK_HEADERS([sys/socket.h])
 AC_CHECK_HEADERS([elf.h])
-
-AC_CHECK_TYPE([Elf64_Ehdr],
-	AC_DEFINE([HAVE_ELF64], [1], [Define to 1 if the system has the type 'Elf64_Ehdr'.]),
-	[], [[#include <elf.h>]])
-
 AC_CHECK_HEADERS([fcntl.h])
 AC_CHECK_HEADERS([linux/pci.h])
 AC_CHECK_HEADERS([linux/spi/spidev.h])

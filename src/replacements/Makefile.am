@@ -4,4 +4,5 @@ noinst_LTLIBRARIES += %D%/libreplacements.la
 
 %C%_libreplacements_la_SOURCES = \
 	%D%/replacements.c \
+	%D%/musl-elf.h \
 	%D%/replacements.h

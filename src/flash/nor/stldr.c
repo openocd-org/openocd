@@ -13,12 +13,13 @@
 
 #ifdef HAVE_ELF_H
 #include <elf.h>
+#else
+#include "replacements/musl-elf.h"
 #endif
 
 #include <helper/align.h>
 #include <target/algorithm.h>
 #include <helper/binarybuffer.h>
-#include <replacements/replacements.h>
 #include <target/breakpoints.h>
 #include <target/cortex_m.h>
 #include <sys/stat.h>
