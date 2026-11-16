@@ -97,15 +97,8 @@ static int post_result(struct target *target)
 		/* saved PSR --> current PSR */
 		spsr = buf_get_u32(arm->spsr->value, 0, 32);
 
-		/* REVISIT should this be arm_set_cpsr(arm, spsr)
-		 * instead of a partially unrolled version?
-		 */
-
-		buf_set_u32(arm->cpsr->value, 0, 32, spsr);
+		arm_set_cpsr(arm, spsr);
 		arm->cpsr->dirty = true;
-		arm->core_mode = spsr & 0x1f;
-		if (spsr & 0x20)
-			arm->core_state = ARM_STATE_THUMB;
 
 	} else if (is_armv8(target_to_armv8(target))) {
 		if (arm->core_state == ARM_STATE_AARCH64) {
