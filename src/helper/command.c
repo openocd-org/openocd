@@ -1181,6 +1181,8 @@ struct command_context *command_init(const char *startup_tcl, Jim_Interp *interp
 		/* Add all the Jim core commands */
 		Jim_RegisterCoreCommands(interp);
 		Jim_InitStaticExtensions(interp);
+		/* keep Tcl stdout unbuffered like main() does; jimtcl >= 0.83 has its own buffer */
+		Jim_Eval(interp, "stdout buffering none");
 	}
 
 	context->interp = interp;
