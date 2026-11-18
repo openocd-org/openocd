@@ -2904,8 +2904,10 @@ int riscv_halt(struct target *target)
 	} else {
 		if (halt_prep(target) != ERROR_OK)
 			result = ERROR_FAIL;
-		if (halt_go(target) != ERROR_OK)
-			result = ERROR_FAIL;
+		if (r->prepped) {
+			if (halt_go(target) != ERROR_OK)
+				result = ERROR_FAIL;
+		}
 		if (halt_finish(target) != ERROR_OK)
 			return ERROR_FAIL;
 	}
