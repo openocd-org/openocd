@@ -476,15 +476,15 @@ void jtag_add_tlr(void)
 
 /**
  * If supported by the underlying adapter, this clocks a raw bit sequence
- * onto TMS for switching between JTAG and SWD modes.
+ * onto TMS for switching between JTAG, cJTAG and SWD modes.
  *
  * DO NOT use this to bypass the integrity checks and logging provided
  * by the jtag_add_pathmove() and jtag_add_statemove() calls.
  *
  * @param nbits How many bits to clock out.
- * @param seq The bit sequence.  The LSB is bit 0 of seq[0].
- * @param state The JTAG tap state to record on completion.  Use
- *	TAP_INVALID to represent being in in SWD mode.
+ * @param seq The bit sequence. The LSB is bit 0 of seq[0].
+ * @param state The JTAG tap state to record on completion. Use
+ * TAP_INVALID to represent being in SWD mode.
  *
  * @todo Update naming conventions to stop assuming everything is JTAG.
  */

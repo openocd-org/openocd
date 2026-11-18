@@ -103,6 +103,9 @@ struct tms_command {
 	unsigned int num_bits;
 	/** The bits to clock out; the LSB is bit 0 of bits[0]. */
 	const uint8_t *bits;
+	/** JTAG state after TMS sequence or TAP_INVALID if we end in SWD mode.
+	 * Should be honoured at least in the drivers with cJTAG support */
+	enum tap_state end_state;
 };
 
 struct cjtag_escape_seq_command {

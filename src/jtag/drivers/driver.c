@@ -247,6 +247,10 @@ int interface_add_tms_seq(unsigned int num_bits, const uint8_t *seq, enum tap_st
 	if (!cmd->cmd.tms)
 		return ERROR_FAIL;
 
+	/* JTAG state after TMS sequence or TAP_INVALID if we end in SWD mode.
+	 * Should be honoured at least in the drivers with cJTAG support */
+	cmd->cmd.tms->end_state = state;
+
 	/* copy the bits; our caller doesn't guarantee they'll persist */
 	cmd->cmd.tms->num_bits = num_bits;
 	cmd->cmd.tms->bits = buf_cpy(seq,
