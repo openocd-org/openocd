@@ -37,27 +37,29 @@ struct reg_param;
 struct target_list;
 struct gdb_fileio_info;
 
-/*
- * TARGET_UNKNOWN = 0: we don't know anything about the target yet
- * TARGET_RUNNING = 1: the target is executing or ready to execute user code
- * TARGET_HALTED  = 2: the target is not executing code, and ready to talk to the
- * debugger. on an xscale it means that the debug handler is executing
- * TARGET_RESET   = 3: the target is being held in reset (only a temporary state,
- * not sure how this is used with all the recent changes)
- * TARGET_DEBUG_RUNNING = 4: the target is running, but it is executing code on
- * behalf of the debugger (e.g. algorithm for flashing)
- * TARGET_UNAVAILABLE = 5: The target is unavailable for some reason. It might
- * be powered down, for instance.
+/**
+ * Target state.
  *
- * also see: target_state_name();
+ * Also see target_state_name().
  */
-
 enum target_state {
+	/** Target has not yet been identified or characterised in any way. */
 	TARGET_UNKNOWN = 0,
+	/** Target is executing or ready to execute user code. */
 	TARGET_RUNNING = 1,
+	/**
+	 * Target is not executing code, and ready to talk to the debugger.
+	 * On an XScale target it means that the debug handler is executing.
+	 */
 	TARGET_HALTED = 2,
+	/** Target is being held in reset. */
 	TARGET_RESET = 3,
+	/**
+	 * Target is running, but it is executing code on behalf of the
+	 * debugger (e.g. algorithm for flashing).
+	 */
 	TARGET_DEBUG_RUNNING = 4,
+	/** Target is unavailable for some reason. It might be powered down, for instance. */
 	TARGET_UNAVAILABLE = 5
 };
 
