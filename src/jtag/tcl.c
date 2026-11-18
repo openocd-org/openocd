@@ -176,10 +176,10 @@ fail:
 
 COMMAND_HANDLER(handle_jtag_command_pathmove)
 {
-	enum tap_state states[8];
-
-	if (CMD_ARGC < 1 || CMD_ARGC > ARRAY_SIZE(states))
+	if (CMD_ARGC < 1)
 		return ERROR_COMMAND_SYNTAX_ERROR;
+
+	enum tap_state states[CMD_ARGC];
 
 	for (unsigned int i = 0; i < CMD_ARGC; i++) {
 		states[i] = tap_state_by_name(CMD_ARGV[i]);
