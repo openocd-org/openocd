@@ -1166,8 +1166,10 @@ static int stm8_read_core_reg(struct target *target, unsigned int num)
 	/* get pointers to arch-specific information */
 	struct stm8_common *stm8 = target_to_stm8(target);
 
-	if (num >= STM8_NUM_REGS)
-		return ERROR_COMMAND_SYNTAX_ERROR;
+	if (num >= STM8_NUM_REGS) {
+		LOG_ERROR("BUG: not existing register %u", num);
+		return ERROR_FAIL;
+	}
 
 	reg_value = stm8->core_regs[num];
 	LOG_DEBUG("read core reg %i value 0x%" PRIx32, num, reg_value);
@@ -1185,8 +1187,10 @@ static int stm8_write_core_reg(struct target *target, unsigned int num)
 	/* get pointers to arch-specific information */
 	struct stm8_common *stm8 = target_to_stm8(target);
 
-	if (num >= STM8_NUM_REGS)
-		return ERROR_COMMAND_SYNTAX_ERROR;
+	if (num >= STM8_NUM_REGS) {
+		LOG_ERROR("BUG: not existing register %u", num);
+		return ERROR_FAIL;
+	}
 
 	reg_value = buf_get_u32(stm8->core_cache->reg_list[num].value, 0, 32);
 	stm8->core_regs[num] = reg_value;
@@ -1904,13 +1908,13 @@ static int stm8_run_algorithm(struct target *target, int num_mem_params,
 
 		if (!reg) {
 			LOG_ERROR("BUG: register '%s' not found", reg_params[i].reg_name);
-			return ERROR_COMMAND_SYNTAX_ERROR;
+			return ERROR_FAIL;
 		}
 
 		if (reg_params[i].size != 32) {
 			LOG_ERROR("BUG: register '%s' size doesn't match reg_params[i].size",
 					reg_params[i].reg_name);
-			return ERROR_COMMAND_SYNTAX_ERROR;
+			return ERROR_FAIL;
 		}
 
 		stm8_set_core_reg(reg, reg_params[i].value);
@@ -1938,13 +1942,13 @@ static int stm8_run_algorithm(struct target *target, int num_mem_params,
 			if (!reg) {
 				LOG_ERROR("BUG: register '%s' not found",
 						reg_params[i].reg_name);
-				return ERROR_COMMAND_SYNTAX_ERROR;
+				return ERROR_FAIL;
 			}
 
 			if (reg_params[i].size != 32) {
 				LOG_ERROR("BUG: register '%s' size doesn't match reg_params[i].size",
 						reg_params[i].reg_name);
-				return ERROR_COMMAND_SYNTAX_ERROR;
+				return ERROR_FAIL;
 			}
 
 			buf_set_u32(reg_params[i].value,

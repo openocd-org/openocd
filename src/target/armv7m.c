@@ -573,13 +573,13 @@ int armv7m_start_algorithm(struct target *target,
 
 		if (!reg) {
 			LOG_TARGET_ERROR(target, "BUG: register '%s' not found", reg_params[i].reg_name);
-			return ERROR_COMMAND_SYNTAX_ERROR;
+			return ERROR_FAIL;
 		}
 
 		if (reg->size != reg_params[i].size) {
 			LOG_TARGET_ERROR(target, "BUG: register '%s' size doesn't match reg_params[i].size",
 				reg_params[i].reg_name);
-			return ERROR_COMMAND_SYNTAX_ERROR;
+			return ERROR_FAIL;
 		}
 
 /*		regvalue = buf_get_u32(reg_params[i].value, 0, 32); */
@@ -688,14 +688,14 @@ int armv7m_wait_algorithm(struct target *target,
 			if (!reg) {
 				LOG_TARGET_ERROR(target, "BUG: register '%s' not found",
 					reg_params[i].reg_name);
-				return ERROR_COMMAND_SYNTAX_ERROR;
+				return ERROR_FAIL;
 			}
 
 			if (reg->size != reg_params[i].size) {
 				LOG_TARGET_ERROR(target,
 					"BUG: register '%s' size doesn't match reg_params[i].size",
 					reg_params[i].reg_name);
-				return ERROR_COMMAND_SYNTAX_ERROR;
+				return ERROR_FAIL;
 			}
 
 			buf_set_u32(reg_params[i].value, 0, 32, buf_get_u32(reg->value, 0, 32));

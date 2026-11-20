@@ -1408,13 +1408,13 @@ int armv4_5_run_algorithm_inner(struct target *target,
 		struct reg *reg = register_get_by_name(arm->core_cache, reg_params[i].reg_name, false);
 		if (!reg) {
 			LOG_TARGET_ERROR(target, "BUG: register '%s' not found", reg_params[i].reg_name);
-			return ERROR_COMMAND_SYNTAX_ERROR;
+			return ERROR_FAIL;
 		}
 
 		if (reg->size != reg_params[i].size) {
 			LOG_TARGET_ERROR(target, "BUG: register '%s' size doesn't match reg_params[i].size",
 				reg_params[i].reg_name);
-			return ERROR_COMMAND_SYNTAX_ERROR;
+			return ERROR_FAIL;
 		}
 
 		retval = armv4_5_set_core_reg(reg, reg_params[i].value);
@@ -1423,13 +1423,13 @@ int armv4_5_run_algorithm_inner(struct target *target,
 	}
 
 	arm->core_state = arm_algorithm_info->core_state;
-	if (arm->core_state == ARM_STATE_ARM)
+	if (arm->core_state == ARM_STATE_ARM) {
 		exit_breakpoint_size = 4;
-	else if (arm->core_state == ARM_STATE_THUMB)
+	} else if (arm->core_state == ARM_STATE_THUMB) {
 		exit_breakpoint_size = 2;
-	else {
+	} else {
 		LOG_TARGET_ERROR(target, "BUG: can't execute algorithms when not in ARM or Thumb state");
-		return ERROR_COMMAND_SYNTAX_ERROR;
+		return ERROR_FAIL;
 	}
 
 	if (arm_algorithm_info->core_mode != ARM_MODE_ANY) {
@@ -1480,7 +1480,7 @@ int armv4_5_run_algorithm_inner(struct target *target,
 					false);
 			if (!reg) {
 				LOG_TARGET_ERROR(target, "BUG: register '%s' not found", reg_params[i].reg_name);
-				retval = ERROR_COMMAND_SYNTAX_ERROR;
+				retval = ERROR_FAIL;
 				continue;
 			}
 
@@ -1488,7 +1488,7 @@ int armv4_5_run_algorithm_inner(struct target *target,
 				LOG_TARGET_ERROR(target,
 					"BUG: register '%s' size doesn't match reg_params[i].size",
 					reg_params[i].reg_name);
-				retval = ERROR_COMMAND_SYNTAX_ERROR;
+				retval = ERROR_FAIL;
 				continue;
 			}
 

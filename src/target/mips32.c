@@ -661,13 +661,13 @@ int mips32_run_algorithm(struct target *target, int num_mem_params,
 
 		if (!reg) {
 			LOG_ERROR("BUG: register '%s' not found", reg_params[i].reg_name);
-			return ERROR_COMMAND_SYNTAX_ERROR;
+			return ERROR_FAIL;
 		}
 
 		if (reg->size != reg_params[i].size) {
 			LOG_ERROR("BUG: register '%s' size doesn't match reg_params[i].size",
 					reg_params[i].reg_name);
-			return ERROR_COMMAND_SYNTAX_ERROR;
+			return ERROR_FAIL;
 		}
 
 		mips32_set_core_reg(reg, reg_params[i].value);
@@ -694,13 +694,13 @@ int mips32_run_algorithm(struct target *target, int num_mem_params,
 			struct reg *reg = register_get_by_name(mips32->core_cache, reg_params[i].reg_name, false);
 			if (!reg) {
 				LOG_ERROR("BUG: register '%s' not found", reg_params[i].reg_name);
-				return ERROR_COMMAND_SYNTAX_ERROR;
+				return ERROR_FAIL;
 			}
 
 			if (reg->size != reg_params[i].size) {
 				LOG_ERROR("BUG: register '%s' size doesn't match reg_params[i].size",
 						reg_params[i].reg_name);
-				return ERROR_COMMAND_SYNTAX_ERROR;
+				return ERROR_FAIL;
 			}
 
 			buf_set_u32(reg_params[i].value, 0, 32, buf_get_u32(reg->value, 0, 32));
