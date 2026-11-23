@@ -138,7 +138,9 @@ static struct eud_swd_transfer eud_queue[EUD_SWD_BUFFER_SIZE];
 static unsigned int eud_queue_len;
 static unsigned int eud_queue_out_len;
 static unsigned int eud_queue_in_len;
-static int eud_speed_index = 4;
+static int eud_speed_index;
+/* The index the SWD peripheral runs at, -1 until it has been programmed */
+static int eud_applied_speed_index = -1;
 
 static const unsigned int eud_speed_khz[] = {
 	30000,
@@ -149,6 +151,16 @@ static const unsigned int eud_speed_khz[] = {
 	3750,
 	1875,
 };
+
+static unsigned int eud_khz_to_speed_index(unsigned int khz)
+{
+	for (unsigned int i = 0; i < ARRAY_SIZE(eud_speed_khz); i++) {
+		if (khz >= eud_speed_khz[i])
+			return i;
+	}
+
+	return ARRAY_SIZE(eud_speed_khz) - 1;
+}
 
 static void eud_close(struct eud_device *dev)
 {
@@ -364,6 +376,7 @@ static int eud_swd_set_speed_index(int speed_index)
 		return retval;
 
 	eud_speed_index = speed_index;
+	eud_applied_speed_index = speed_index;
 	return ERROR_OK;
 }
 
@@ -373,6 +386,7 @@ static int eud_swd_init_defaults(void)
 	if (retval != ERROR_OK)
 		return retval;
 
+	eud_applied_speed_index = -1;
 	retval = eud_op_no_payload(&eud_swd, EUD_SWD_CMD_PERIPH_RST);
 	if (retval != ERROR_OK)
 		return retval;
@@ -725,6 +739,12 @@ static int eud_init(void)
 		return ERROR_FAIL;
 	}
 
+	/*
+	 * Bring the SWD peripheral up at the configured adapter speed right
+	 * away, instead of at the default one that is replaced a moment later.
+	 */
+	eud_speed_index = eud_khz_to_speed_index(adapter_get_speed_khz());
+
 	int retval = eud_open_inner(EUD_SWD_PID, &eud_swd, true);
 	if (retval != ERROR_OK) {
 		retval = eud_open_swd_after_enable();
@@ -787,7 +807,7 @@ static int eud_set_speed(unsigned int speed_index)
 
 	eud_speed_index = speed_index;
 
-	if (!eud_swd.handle)
+	if (!eud_swd.handle || (int)speed_index == eud_applied_speed_index)
 		return ERROR_OK;
 
 	return eud_swd_set_speed_index(speed_index);
@@ -795,16 +815,7 @@ static int eud_set_speed(unsigned int speed_index)
 
 static int eud_convert_speed(unsigned int khz, unsigned int *speed_index)
 {
-	int selected = ARRAY_SIZE(eud_speed_khz) - 1;
-
-	for (unsigned int i = 0; i < ARRAY_SIZE(eud_speed_khz); i++) {
-		if (khz >= eud_speed_khz[i]) {
-			selected = i;
-			break;
-		}
-	}
-
-	*speed_index = selected;
+	*speed_index = eud_khz_to_speed_index(khz);
 	return ERROR_OK;
 }
 
