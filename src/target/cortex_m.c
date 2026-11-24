@@ -1638,6 +1638,10 @@ static int cortex_m_step(struct target *target, bool current,
 					do {
 						retval = cortex_m_read_dhcsr_atomic_sticky(target);
 						if (retval != ERROR_OK) {
+							/* do not leak the temporary breakpoint */
+							if (!breakpoint)
+								breakpoint_remove(target, pc_value);
+							register_cache_invalidate(armv7m->arm.core_cache);
 							target->state = TARGET_UNKNOWN;
 							return retval;
 						}
