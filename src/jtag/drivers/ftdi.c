@@ -158,6 +158,16 @@ static uint16_t direction;
 static uint16_t jtag_output_init;
 static uint16_t jtag_direction_init;
 
+enum ftdi_exit_mode {
+	FTDI_EXIT_NO_CHANGE,	/* zero, so it is the default */
+	FTDI_EXIT_INIT,
+	FTDI_EXIT_VALUES,
+};
+
+static enum ftdi_exit_mode exit_mode;
+static uint16_t exit_output;
+static uint16_t exit_direction;
+
 static int ftdi_swd_switch_seq(enum swd_special_seq seq);
 
 static struct signal *find_signal_by_name(const char *name)
@@ -784,6 +794,18 @@ static int ftdi_initialize(void)
 
 static int ftdi_quit(void)
 {
+	int retval = ERROR_OK;
+
+	/* Leave the pins in the state set with 'ftdi layout_exit' */
+	if (exit_mode != FTDI_EXIT_NO_CHANGE) {
+		uint16_t out = exit_mode == FTDI_EXIT_INIT ? jtag_output_init : exit_output;
+		uint16_t dir = exit_mode == FTDI_EXIT_INIT ? jtag_direction_init : exit_direction;
+
+		mpsse_set_data_bits_low_byte(mpsse_ctx, out & 0xff, dir & 0xff);
+		mpsse_set_data_bits_high_byte(mpsse_ctx, out >> 8, dir >> 8);
+		retval = mpsse_flush(mpsse_ctx);
+	}
+
 	mpsse_close(mpsse_ctx);
 
 	struct signal *sig = signals;
@@ -796,7 +818,7 @@ static int ftdi_quit(void)
 
 	free(swd_cmd_queue);
 
-	return ERROR_OK;
+	return retval;
 }
 
 #if BUILD_FTDI_CJTAG == 1
@@ -1100,6 +1122,27 @@ COMMAND_HANDLER(ftdi_handle_layout_init_command)
 	return ERROR_OK;
 }
 
+COMMAND_HANDLER(ftdi_handle_layout_exit_command)
+{
+	if (CMD_ARGC == 1 && !strcmp(CMD_ARGV[0], "no-change")) {
+		exit_mode = FTDI_EXIT_NO_CHANGE;
+	} else if (CMD_ARGC == 1 && !strcmp(CMD_ARGV[0], "init")) {
+		exit_mode = FTDI_EXIT_INIT;
+	} else if (CMD_ARGC == 2) {
+		uint16_t data, dir;
+
+		COMMAND_PARSE_NUMBER(u16, CMD_ARGV[0], data);
+		COMMAND_PARSE_NUMBER(u16, CMD_ARGV[1], dir);
+		exit_output = data;
+		exit_direction = dir;
+		exit_mode = FTDI_EXIT_VALUES;
+	} else {
+		return ERROR_COMMAND_SYNTAX_ERROR;
+	}
+
+	return ERROR_OK;
+}
+
 COMMAND_HANDLER(ftdi_handle_layout_signal_command)
 {
 	if (CMD_ARGC < 1)
@@ -1289,6 +1332,13 @@ static const struct command_registration ftdi_subcommand_handlers[] = {
 		.help = "initialize the FTDI GPIO signals used "
 			"to control output-enables and reset signals",
 		.usage = "data direction",
+	},
+	{
+		.name = "layout_exit",
+		.handler = &ftdi_handle_layout_exit_command,
+		.mode = COMMAND_CONFIG,
+		.help = "set the FTDI GPIO data and direction written when the adapter is closed",
+		.usage = "(data direction)|init|no-change",
 	},
 	{
 		.name = "layout_signal",

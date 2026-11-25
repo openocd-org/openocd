@@ -2859,6 +2859,25 @@ minimal impact on the target system. Avoid floating inputs, conflicting outputs
 and initially asserted reset signals.
 @end deffn
 
+@deffn {Config Command} {ftdi layout_exit} (data direction)|@option{init}|@option{no-change}
+Specifies the values of the FTDI GPIO data and direction registers that are
+written when OpenOCD closes the adapter, in the format of
+@command{ftdi layout_init}. With @option{init} the values of
+@command{ftdi layout_init} are written again. With @option{no-change}, the
+default, the pins are left as they are, so the adapter keeps driving its
+outputs after OpenOCD exits.
+
+The values should be selected based on the schematics of the adapter, such
+that all signals are set to safe levels after OpenOCD exits. Avoid floating
+inputs, conflicting outputs and asserted reset signals. For example, the
+following command makes all pins inputs, so that another adapter connected to
+the same target can drive it:
+
+@example
+ftdi layout_exit 0x0000 0x0000
+@end example
+@end deffn
+
 @deffn {Command} {ftdi oscan1_mode} on|off
 Enable or disable OScan1 mode. This mode is intended for use with an adapter,
 such as the ARM-JTAG-SWD by Olimex, that sits in between the FTDI chip and the
