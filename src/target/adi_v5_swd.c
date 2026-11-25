@@ -217,6 +217,12 @@ static int swd_check_dpidr_final(struct adiv5_dap *dap, uint32_t dpidr)
 
 	LOG_INFO("SWD DPIDR 0x%08" PRIx32 " DPv%u", dpidr, dp_ver);
 
+	/* An SWD port of DPv2 or later implements SWD protocol version 2
+	 * (ADIv5.2 B2.2.4), which requires the dormant state (ADIv6 B5.3).
+	 * Switch through dormant on reconnect and quit, whichever sequence
+	 * connected this time. */
+	dap->switch_through_dormant = dp_ver >= 2;
+
 	if (is_adiv6(dap)) {
 		if (dp_ver < 3) {
 			LOG_ERROR("Connecting DP: ADIv6 requires DPv3");
@@ -842,12 +848,12 @@ static void swd_quit(struct adiv5_dap *dap)
 		 * swd->switch_seq(DORMANT_TO_JTAG);
 		 */
 	} else {
-		if (dap->switch_through_dormant) {
-			swd->switch_seq(SWD_TO_DORMANT);
+		/* Fall back to the direct sequence if adapter cannot send dormant */
+		if (dap->switch_through_dormant
+				&& swd->switch_seq(SWD_TO_DORMANT) == ERROR_OK)
 			swd->switch_seq(DORMANT_TO_JTAG);
-		} else {
+		else
 			swd->switch_seq(SWD_TO_JTAG);
-		}
 	}
 
 	/* flush the queue to shift out the sequence before exit */

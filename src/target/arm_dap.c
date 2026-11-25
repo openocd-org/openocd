@@ -279,6 +279,12 @@ static int dap_configure(struct jim_getopt_info *goi, struct arm_dap_object *dap
 			break;
 		}
 		case CFG_ADIV6:
+			/* ADIv6 deprecates the JTAG <-> SWD sequences on devices with
+			 * the dormant state and recommends the transition through it
+			 * (ADIv6 B5.2.1). Start with dormant; the connection still
+			 * alternates the sequences, so a DPv1 device connected with
+			 * an ADIv6 config is reported by the DPIDR check. */
+			dap->dap.switch_through_dormant = true;
 			dap->dap.adi_version = 6;
 			break;
 		case CFG_ADIV5:
