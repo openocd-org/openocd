@@ -2260,13 +2260,17 @@ static int stm32l4_probe(struct flash_bank *bank)
 		}
 		break;
 	case DEVID_STM32WBA5X:
-	case DEVID_STM32WBA6X:
 		/* according to RM0493 Rev 7, Chapter 7.3.1
-		 * WBA5xx have 8K page size and are always
-		 *  single bank.
-		 * According to RM0515 Rev 4, Chapter 7.3.1
-		 * WBA6xx have 8K page size and are always
-		 * DUAL BANK
+		 * WBA5xx have 8K page size and are always single bank.
+		 */
+		page_size_kb = 8;
+		num_pages = flash_size_kb / page_size_kb;
+		stm32l4_info->bank1_sectors = num_pages;
+		break;
+	case DEVID_STM32WBA6X:
+		/* according to RM0515 Rev 4, Chapter 7.3.1
+		 * WBA6xx have 8K page size and can be single or dual bank,
+		 * depending on FLASH_OPTR:DUALBANK.
 		 */
 		page_size_kb = 8;
 		num_pages = flash_size_kb / page_size_kb;
