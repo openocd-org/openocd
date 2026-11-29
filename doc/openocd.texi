@@ -10490,7 +10490,7 @@ devices.
 
 RTT functionality on a RISC-V target depends on the supported memory access
 methods.
-@xref{riscv_mem_access,,riscv mem_access} for further details.
+@xref{riscv_mem_access,,riscv mem_access}, for further details.
 @end quotation
 
 The data transfer between host and target device is organized through
