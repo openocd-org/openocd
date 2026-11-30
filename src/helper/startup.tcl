@@ -47,7 +47,19 @@ proc find {filename} {
 		return $t
 	}
 
-	foreach vendor {altera gigadevice lattice nordic raspberrypi rockchip samsung sifive st ti} {
+	foreach vendor {
+		altera
+		gigadevice
+		lattice
+		nordic
+		qualcomm
+		raspberrypi
+		rockchip
+		samsung
+		sifive
+		st
+		ti
+	} {
 		# - path/to/a/certain/config_file
 		# replaced either with
 		# - path/to/a/certain/${vendor}/config_file
