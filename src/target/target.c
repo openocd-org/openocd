@@ -1330,6 +1330,10 @@ int target_write_phys_memory(struct target *target,
 int target_add_breakpoint(struct target *target,
 		struct breakpoint *breakpoint)
 {
+	if (!target->type->add_breakpoint) {
+		LOG_TARGET_ERROR(target, "does not support breakpoints");
+		return ERROR_NOT_IMPLEMENTED;
+	}
 	if ((target->state != TARGET_HALTED) && (breakpoint->type != BKPT_HARD)) {
 		LOG_TARGET_ERROR(target, "not halted (add breakpoint)");
 		return ERROR_TARGET_NOT_HALTED;
@@ -1366,6 +1370,10 @@ int target_remove_breakpoint(struct target *target,
 int target_add_watchpoint(struct target *target,
 		struct watchpoint *watchpoint)
 {
+	if (!target->type->add_watchpoint) {
+		LOG_TARGET_ERROR(target, "does not support watchpoints");
+		return ERROR_NOT_IMPLEMENTED;
+	}
 	if (target->state != TARGET_HALTED) {
 		LOG_TARGET_ERROR(target, "not halted (add watchpoint)");
 		return ERROR_TARGET_NOT_HALTED;
