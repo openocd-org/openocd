@@ -52,6 +52,7 @@ proc find {filename} {
 		gigadevice
 		lattice
 		nordic
+		nuvoton
 		nxp
 		qualcomm
 		raspberrypi
