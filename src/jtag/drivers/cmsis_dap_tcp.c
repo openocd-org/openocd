@@ -56,8 +56,6 @@
 #include "cmsis_dap.h"
 #include "server/server.h"
 
-#define STRINGIFY(x) #x
-
 // If the protocol changes in the future, the SIGNATURE should also be changed.
 #define DAP_PKT_HDR_SIGNATURE	0x00504144	// "DAP"
 #define DAP_PKT_TYPE_REQUEST	0x01
@@ -114,7 +112,7 @@ struct cmsis_dap_backend_data {
 };
 
 static char *cmsis_dap_tcp_host;
-static char cmsis_dap_tcp_port_default[] = STRINGIFY(CMSIS_DAP_TCP_PORT);
+static char cmsis_dap_tcp_port_default[] = stringify(CMSIS_DAP_TCP_PORT);
 static char *cmsis_dap_tcp_port = cmsis_dap_tcp_port_default;
 static int cmsis_dap_tcp_min_timeout_ms = DEFAULT_MIN_TIMEOUT_MS;
 
