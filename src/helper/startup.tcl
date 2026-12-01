@@ -58,6 +58,7 @@ proc find {filename} {
 		rockchip
 		samsung
 		sifive
+		silabs
 		st
 		ti
 	} {
