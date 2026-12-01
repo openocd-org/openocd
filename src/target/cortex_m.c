@@ -1917,13 +1917,12 @@ int cortex_m_set_breakpoint(struct target *target, struct breakpoint *breakpoint
 			return ERROR_FAIL;
 		}
 
-		while (comparator_list[fp_num].used && (fp_num < cortex_m->fp_num_code))
+		while (fp_num < cortex_m->fp_num_code && comparator_list[fp_num].used)
 			fp_num++;
 		if (fp_num >= cortex_m->fp_num_code) {
 			LOG_TARGET_ERROR(target, "Can not find free FPB Comparator!");
 			return ERROR_TARGET_RESOURCE_NOT_AVAILABLE;
 		}
-		breakpoint_hw_set(breakpoint, fp_num);
 		fpcr_value = breakpoint->address | 1;
 		if (cortex_m->fp_rev == 0) {
 			if (breakpoint->address > 0x1FFFFFFF) {
@@ -1938,13 +1937,13 @@ int cortex_m_set_breakpoint(struct target *target, struct breakpoint *breakpoint
 			LOG_TARGET_ERROR(target, "Unhandled Cortex-M Flash Patch Breakpoint architecture revision");
 			return ERROR_FAIL;
 		}
-		comparator_list[fp_num].used = true;
-		comparator_list[fp_num].fpcr_value = fpcr_value;
-		target_write_u32(target, comparator_list[fp_num].fpcr_address,
-			comparator_list[fp_num].fpcr_value);
-		LOG_TARGET_DEBUG(target, "fpc_num %i fpcr_value 0x%" PRIx32,
-			fp_num,
-			comparator_list[fp_num].fpcr_value);
+		retval = target_write_u32(target, comparator_list[fp_num].fpcr_address, fpcr_value);
+		if (retval != ERROR_OK) {
+			LOG_TARGET_ERROR(target, "Failed to write FPB comparator %u", fp_num);
+			return retval;
+		}
+		LOG_TARGET_DEBUG(target, "fpc_num %u fpcr_value 0x%" PRIx32,
+			fp_num, fpcr_value);
 		if (!cortex_m->fpb_enabled) {
 			LOG_TARGET_DEBUG(target, "FPB wasn't enabled, do it now");
 			retval = cortex_m_enable_fpb(target);
@@ -1955,6 +1954,9 @@ int cortex_m_set_breakpoint(struct target *target, struct breakpoint *breakpoint
 
 			cortex_m->fpb_enabled = true;
 		}
+		comparator_list[fp_num].used = true;
+		comparator_list[fp_num].fpcr_value = fpcr_value;
+		breakpoint_hw_set(breakpoint, fp_num);
 	} else if (breakpoint->type == BKPT_SOFT) {
 		uint8_t code[4];
 
