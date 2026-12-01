@@ -49,6 +49,7 @@ proc find {filename} {
 
 	foreach vendor {
 		altera
+		bouffalolab
 		gigadevice
 		lattice
 		nordic
