@@ -383,6 +383,11 @@ int bitbang_execute_queue(struct jtag_command *cmd_queue)
 			return ERROR_FAIL;
 	}
 
+	if (bitbang_interface->flush) {
+		int retval2 = bitbang_interface->flush();
+		if (retval == ERROR_OK)
+			retval = retval2;
+	}
 	return retval;
 }
 
