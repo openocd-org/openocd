@@ -50,6 +50,7 @@ proc find {filename} {
 	foreach vendor {
 		altera
 		bouffalolab
+		espressif
 		gigadevice
 		infineon
 		lattice
