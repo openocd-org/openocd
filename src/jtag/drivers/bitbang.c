@@ -379,6 +379,10 @@ int bitbang_execute_queue(struct jtag_command *cmd_queue)
 			LOG_ERROR("BUG: unknown JTAG command type encountered");
 			exit(-1);
 		}
+
+		if (retval != ERROR_OK)
+			break;
+
 		cmd = cmd->next;
 	}
 
