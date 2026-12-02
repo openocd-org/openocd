@@ -68,6 +68,7 @@ proc find {filename} {
 		synwit
 		ti
 		toshiba
+		quicklogic
 	} {
 		# - path/to/a/certain/config_file
 		# replaced either with
