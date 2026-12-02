@@ -64,6 +64,7 @@ proc find {filename} {
 		silabs
 		st
 		ti
+		toshiba
 	} {
 		# - path/to/a/certain/config_file
 		# replaced either with
