@@ -56,6 +56,7 @@ proc find {filename} {
 		nordic
 		nuvoton
 		nxp
+		onsemi
 		qualcomm
 		raspberrypi
 		rockchip
