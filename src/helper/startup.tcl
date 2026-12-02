@@ -51,6 +51,7 @@ proc find {filename} {
 		altera
 		bouffalolab
 		gigadevice
+		infineon
 		lattice
 		nordic
 		nuvoton
