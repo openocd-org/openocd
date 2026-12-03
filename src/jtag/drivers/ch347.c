@@ -2722,7 +2722,7 @@ static int ch347_swd_switch_seq(enum swd_special_seq seq)
 		return ch347_swd_switch_out(seq, swd_seq_dormant_to_jtag, swd_seq_dormant_to_jtag_len);
 	default:
 		LOG_ERROR("Sequence %d not supported", seq);
-		return ERROR_FAIL;
+		return ERROR_NOT_IMPLEMENTED;
 	}
 }
 

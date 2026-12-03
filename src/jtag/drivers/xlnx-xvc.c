@@ -764,7 +764,7 @@ static int xlnx_xvc_swd_switch_seq(enum swd_special_seq seq,
 						  swd_seq_swd_to_jtag_len, xvc_type);
 	default:
 		LOG_ERROR("Sequence %d not supported", seq);
-		return ERROR_FAIL;
+		return ERROR_NOT_IMPLEMENTED;
 	}
 
 	return ERROR_OK;

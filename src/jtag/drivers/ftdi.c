@@ -1646,7 +1646,7 @@ static int ftdi_swd_switch_seq(enum swd_special_seq seq)
 		break;
 	default:
 		LOG_ERROR("Sequence %d not supported", seq);
-		return ERROR_FAIL;
+		return ERROR_NOT_IMPLEMENTED;
 	}
 
 	return ERROR_OK;

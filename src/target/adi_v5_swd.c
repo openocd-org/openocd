@@ -848,11 +848,16 @@ static void swd_quit(struct adiv5_dap *dap)
 		 * swd->switch_seq(DORMANT_TO_JTAG);
 		 */
 	} else {
-		/* Fall back to the direct sequence if adapter cannot send dormant */
-		if (dap->switch_through_dormant
-				&& swd->switch_seq(SWD_TO_DORMANT) == ERROR_OK)
+		int retval = ERROR_NOT_IMPLEMENTED;
+
+		if (dap->switch_through_dormant)
+			retval = swd->switch_seq(SWD_TO_DORMANT);
+
+		/* Fall back to the direct sequence only if the adapter cannot
+		 * send dormant sequences, not after a communication error */
+		if (retval == ERROR_OK)
 			swd->switch_seq(DORMANT_TO_JTAG);
-		else
+		else if (retval == ERROR_NOT_IMPLEMENTED)
 			swd->switch_seq(SWD_TO_JTAG);
 	}
 

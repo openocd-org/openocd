@@ -473,7 +473,7 @@ static int eud_swd_switch_seq(enum swd_special_seq seq)
 		return eud_ditms_sequence(swd_seq_dormant_to_jtag, swd_seq_dormant_to_jtag_len);
 	default:
 		LOG_ERROR("Sequence %d not supported", seq);
-		return ERROR_FAIL;
+		return ERROR_NOT_IMPLEMENTED;
 	}
 }
 

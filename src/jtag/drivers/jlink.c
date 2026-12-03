@@ -2219,7 +2219,7 @@ static int jlink_swd_switch_seq(enum swd_special_seq seq)
 		break;
 	default:
 		LOG_ERROR("Sequence %d not supported", seq);
-		return ERROR_FAIL;
+		return ERROR_NOT_IMPLEMENTED;
 	}
 
 	jlink_queue_data_out(s, s_len);

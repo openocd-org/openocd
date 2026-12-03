@@ -1346,7 +1346,7 @@ static int cmsis_dap_swd_switch_seq(enum swd_special_seq seq)
 		break;
 	default:
 		LOG_ERROR("Sequence %d not supported", seq);
-		return ERROR_FAIL;
+		return ERROR_NOT_IMPLEMENTED;
 	}
 
 	retval = cmsis_dap_cmd_dap_swj_sequence(s_len, s);

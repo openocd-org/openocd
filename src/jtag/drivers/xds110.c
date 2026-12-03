@@ -1031,7 +1031,7 @@ static int xds110_swd_switch_seq(enum swd_special_seq seq)
 	switch (seq) {
 	case LINE_RESET:
 		LOG_ERROR("Sequence SWD line reset (%d) not supported", seq);
-		return ERROR_FAIL;
+		return ERROR_NOT_IMPLEMENTED;
 	case JTAG_TO_SWD:
 		LOG_DEBUG("JTAG-to-SWD");
 		xds110.is_swd_mode = false;
@@ -1063,7 +1063,7 @@ static int xds110_swd_switch_seq(enum swd_special_seq seq)
 		break;
 	default:
 		LOG_ERROR("Sequence %d not supported", seq);
-		return ERROR_FAIL;
+		return ERROR_NOT_IMPLEMENTED;
 	}
 
 	if (success)
