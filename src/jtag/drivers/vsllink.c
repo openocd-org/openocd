@@ -709,10 +709,30 @@ static int vsllink_swd_switch_seq(enum swd_special_seq seq)
 		versaloon_interface.adaptors.swd.seqout(0, swd_seq_jtag_to_swd,
 				swd_seq_jtag_to_swd_len);
 		break;
+	case JTAG_TO_DORMANT:
+		LOG_DEBUG("JTAG-to-DORMANT");
+		versaloon_interface.adaptors.swd.seqout(0, swd_seq_jtag_to_dormant,
+				swd_seq_jtag_to_dormant_len);
+		break;
 	case SWD_TO_JTAG:
 		LOG_DEBUG("SWD-to-JTAG");
 		versaloon_interface.adaptors.swd.seqout(0, swd_seq_swd_to_jtag,
 				swd_seq_swd_to_jtag_len);
+		break;
+	case SWD_TO_DORMANT:
+		LOG_DEBUG("SWD-to-DORMANT");
+		versaloon_interface.adaptors.swd.seqout(0, swd_seq_swd_to_dormant,
+				swd_seq_swd_to_dormant_len);
+		break;
+	case DORMANT_TO_SWD:
+		LOG_DEBUG("DORMANT-to-SWD");
+		versaloon_interface.adaptors.swd.seqout(0, swd_seq_dormant_to_swd,
+				swd_seq_dormant_to_swd_len);
+		break;
+	case DORMANT_TO_JTAG:
+		LOG_DEBUG("DORMANT-to-JTAG");
+		versaloon_interface.adaptors.swd.seqout(0, swd_seq_dormant_to_jtag,
+				swd_seq_dormant_to_jtag_len);
 		break;
 	default:
 		LOG_ERROR("Sequence %d not supported", seq);

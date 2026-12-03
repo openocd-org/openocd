@@ -758,10 +758,26 @@ static int xlnx_xvc_swd_switch_seq(enum swd_special_seq seq,
 		LOG_DEBUG("JTAG-to-SWD");
 		return xlnx_xvc_swd_sequence(swd_seq_jtag_to_swd,
 						  swd_seq_jtag_to_swd_len, xvc_type);
+	case JTAG_TO_DORMANT:
+		LOG_DEBUG("JTAG-to-DORMANT");
+		return xlnx_xvc_swd_sequence(swd_seq_jtag_to_dormant,
+						  swd_seq_jtag_to_dormant_len, xvc_type);
 	case SWD_TO_JTAG:
 		LOG_DEBUG("SWD-to-JTAG");
 		return xlnx_xvc_swd_sequence(swd_seq_swd_to_jtag,
 						  swd_seq_swd_to_jtag_len, xvc_type);
+	case SWD_TO_DORMANT:
+		LOG_DEBUG("SWD-to-DORMANT");
+		return xlnx_xvc_swd_sequence(swd_seq_swd_to_dormant,
+						  swd_seq_swd_to_dormant_len, xvc_type);
+	case DORMANT_TO_SWD:
+		LOG_DEBUG("DORMANT-to-SWD");
+		return xlnx_xvc_swd_sequence(swd_seq_dormant_to_swd,
+						  swd_seq_dormant_to_swd_len, xvc_type);
+	case DORMANT_TO_JTAG:
+		LOG_DEBUG("DORMANT-to-JTAG");
+		return xlnx_xvc_swd_sequence(swd_seq_dormant_to_jtag,
+						  swd_seq_dormant_to_jtag_len, xvc_type);
 	default:
 		LOG_ERROR("Sequence %d not supported", seq);
 		return ERROR_NOT_IMPLEMENTED;

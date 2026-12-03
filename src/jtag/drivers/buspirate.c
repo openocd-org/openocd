@@ -1311,10 +1311,30 @@ static int buspirate_swd_switch_seq(enum swd_special_seq seq)
 		sequence = swd_seq_jtag_to_swd;
 		sequence_len = DIV_ROUND_UP(swd_seq_jtag_to_swd_len, 8);
 		break;
+	case JTAG_TO_DORMANT:
+		LOG_DEBUG("JTAG-to-DORMANT");
+		sequence = swd_seq_jtag_to_dormant;
+		sequence_len = DIV_ROUND_UP(swd_seq_jtag_to_dormant_len, 8);
+		break;
 	case SWD_TO_JTAG:
 		LOG_DEBUG("SWD-to-JTAG");
 		sequence = swd_seq_swd_to_jtag;
 		sequence_len = DIV_ROUND_UP(swd_seq_swd_to_jtag_len, 8);
+		break;
+	case SWD_TO_DORMANT:
+		LOG_DEBUG("SWD-to-DORMANT");
+		sequence = swd_seq_swd_to_dormant;
+		sequence_len = DIV_ROUND_UP(swd_seq_swd_to_dormant_len, 8);
+		break;
+	case DORMANT_TO_SWD:
+		LOG_DEBUG("DORMANT-to-SWD");
+		sequence = swd_seq_dormant_to_swd;
+		sequence_len = DIV_ROUND_UP(swd_seq_dormant_to_swd_len, 8);
+		break;
+	case DORMANT_TO_JTAG:
+		LOG_DEBUG("DORMANT-to-JTAG");
+		sequence = swd_seq_dormant_to_jtag;
+		sequence_len = DIV_ROUND_UP(swd_seq_dormant_to_jtag_len, 8);
 		break;
 	default:
 		LOG_ERROR("Sequence %d not supported", seq);
