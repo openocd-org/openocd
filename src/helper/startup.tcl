@@ -58,6 +58,7 @@ proc find {filename} {
 		hisilicon
 		infineon
 		lattice
+		marvell
 		microchip
 		nordic
 		nuvoton
