@@ -50,6 +50,7 @@ proc find {filename} {
 	foreach vendor {
 		adi
 		altera
+		andestech
 		bouffalolab
 		broadcom
 		espressif
