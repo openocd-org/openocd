@@ -62,6 +62,7 @@ proc find {filename} {
 		onsemi
 		qualcomm
 		raspberrypi
+		realtek
 		rockchip
 		samsung
 		sifive
