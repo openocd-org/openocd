@@ -52,6 +52,7 @@ proc find {filename} {
 		bouffalolab
 		espressif
 		gigadevice
+		hisilicon
 		infineon
 		lattice
 		nordic
