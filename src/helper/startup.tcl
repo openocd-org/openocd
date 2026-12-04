@@ -48,6 +48,7 @@ proc find {filename} {
 	}
 
 	foreach vendor {
+		adi
 		altera
 		bouffalolab
 		broadcom
