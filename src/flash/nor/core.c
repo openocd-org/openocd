@@ -202,12 +202,15 @@ struct flash_bank *get_flash_bank_by_num_noprobe(unsigned int num)
 	return NULL;
 }
 
-unsigned int flash_get_bank_count(void)
+unsigned int flash_get_bank_count(const struct target *target)
 {
 	struct flash_bank *p;
 	unsigned int i = 0;
-	for (p = flash_banks; p; p = p->next)
+	for (p = flash_banks; p; p = p->next) {
+		if (target && p->target != target)
+			continue;
 		i++;
+	}
 	return i;
 }
 

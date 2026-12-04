@@ -194,8 +194,13 @@ int flash_write(struct target *target,
  */
 void flash_set_dirty(void);
 
-/** @returns The number of flash banks currently defined. */
-unsigned int flash_get_bank_count(void);
+/**
+ * Provides the number of flash banks currently defined to @a target,
+ * or the total number if @a target is NULL.
+ * @param target The target to look for or NULL
+ * @returns The number of flash banks.
+ */
+unsigned int flash_get_bank_count(const struct target *target);
 
 /** Deallocates bank->driver_priv */
 void default_flash_free_driver_priv(struct flash_bank *bank);

@@ -1091,7 +1091,7 @@ static int gdb_new_connection(struct connection *connection)
 		 * This will cause an auto_probe to be invoked, which is either
 		 * a no-op or it will fail when the target isn't ready(e.g. not halted).
 		 */
-		for (unsigned int i = 0; i < flash_get_bank_count(); i++) {
+		for (unsigned int i = 0; i < flash_get_bank_count(NULL); i++) {
 			struct flash_bank *p;
 			p = get_flash_bank_by_num_noprobe(i);
 			if (p->target != target)
@@ -2153,14 +2153,14 @@ static int gdb_memory_map(struct connection *connection,
 	 * memory as ram (or rather read/write) by default for GDB, since
 	 * it has no concept of non-cacheable read/write memory (i/o etc).
 	 */
-	banks = malloc(sizeof(struct flash_bank *)*flash_get_bank_count());
+	banks = malloc(sizeof(struct flash_bank *) * flash_get_bank_count(target));
 	if (!banks) {
 		LOG_ERROR("Out of memory");
 		retval = ERROR_FAIL;
 		goto error;
 	}
 
-	for (unsigned int i = 0; i < flash_get_bank_count(); i++) {
+	for (unsigned int i = 0; i < flash_get_bank_count(NULL); i++) {
 		p = get_flash_bank_by_num_noprobe(i);
 		if (p->target != target)
 			continue;
@@ -3372,7 +3372,7 @@ static int gdb_query_packet(struct connection *connection,
 			"vContSupported+",
 			GDB_BUFFER_SIZE,
 			gdb_target_desc_supported ? '+' : '-',
-			(gdb_use_memory_map && (flash_get_bank_count() > 0)) ? '+' : '-');
+			(gdb_use_memory_map && (flash_get_bank_count(target) > 0)) ? '+' : '-');
 
 		if (retval != ERROR_OK) {
 			gdb_send_error(connection, 01);
@@ -3384,7 +3384,7 @@ static int gdb_query_packet(struct connection *connection,
 
 		return ERROR_OK;
 	} else if ((strncmp(packet, "qXfer:memory-map:read::", 23) == 0)
-		   && (flash_get_bank_count() > 0))
+		   && (flash_get_bank_count(target) > 0))
 		return gdb_memory_map(connection, packet, packet_size);
 	else if (strncmp(packet, "qXfer:features:read:", 20) == 0) {
 		char *xml = NULL;
