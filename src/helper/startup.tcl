@@ -55,6 +55,7 @@ proc find {filename} {
 		broadcom
 		cirrus
 		espressif
+		generalplus
 		gigadevice
 		hisilicon
 		infineon
