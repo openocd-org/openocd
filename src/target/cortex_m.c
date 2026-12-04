@@ -2813,7 +2813,7 @@ int cortex_m_examine(struct target *target)
 			}
 		}
 
-		armv7m->debug_ap->memaccess_tck = 8;
+		dap_set_default_memaccess_tck(armv7m->debug_ap, 8);
 
 		retval = mem_ap_init(armv7m->debug_ap);
 		if (retval != ERROR_OK)

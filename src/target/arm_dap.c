@@ -38,6 +38,7 @@ static void dap_instance_init(struct adiv5_dap *dap)
 		dap->ap[i].ap_num = DP_APSEL_INVALID;
 		/* memaccess_tck max is 255 */
 		dap->ap[i].memaccess_tck = 255;
+		dap->ap[i].memaccess_tck_configured = false;
 		/* Number of bits for tar autoincrement, impl. dep. at least 10 */
 		dap->ap[i].tar_autoincr_block = (1<<10);
 		/* default CSW value */

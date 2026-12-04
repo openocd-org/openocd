@@ -2703,7 +2703,7 @@ static int aarch64_examine_first(struct target *target)
 		return retval;
 	}
 
-	armv8->debug_ap->memaccess_tck = 10;
+	dap_set_default_memaccess_tck(armv8->debug_ap, 10);
 
 	if (!target->dbgbase_set) {
 		/* Lookup Processor DAP */

@@ -139,7 +139,7 @@ int xtensa_dm_examine(struct xtensa_debug_module *dm)
 		LOG_DEBUG("DM examine: Setting apsel to %d", dm->debug_apsel);
 
 		/* Leave (only) generic DAP stuff for debugport_init(); */
-		dm->debug_ap->memaccess_tck = 8;
+		dap_set_default_memaccess_tck(dm->debug_ap, 8);
 
 		retval = mem_ap_init(dm->debug_ap);
 		if (retval != ERROR_OK) {

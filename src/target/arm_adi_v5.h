@@ -305,6 +305,10 @@ struct adiv5_ap {
 	 */
 	uint32_t memaccess_tck;
 
+	/* true if memaccess_tck was set by the user with "dap memaccess" and
+	 * must not be replaced by the default of a target */
+	bool memaccess_tck_configured;
+
 	/* Size of TAR autoincrement block, ARM ADI Specification requires at least 10 bits */
 	uint32_t tar_autoincr_block;
 
@@ -759,6 +763,16 @@ struct adiv5_ap *dap_get_config_ap(struct adiv5_dap *dap, uint64_t ap_num);
 
 /* Decrement AP refcount and release the AP when refcount reaches zero */
 int dap_put_ap(struct adiv5_ap *ap);
+
+/**
+ * Set the default memaccess delay of a MEM-AP, unless the user has set
+ * it with "dap memaccess".
+ */
+static inline void dap_set_default_memaccess_tck(struct adiv5_ap *ap, uint32_t tck)
+{
+	if (!ap->memaccess_tck_configured)
+		ap->memaccess_tck = tck;
+}
 
 /** Check if SWD multidrop configuration is valid */
 static inline bool dap_is_multidrop(struct adiv5_dap *dap)

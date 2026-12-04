@@ -5145,6 +5145,11 @@ On ADIv6 DAP @var{num} is the base address of the AP.
 Displays the number of extra tck cycles in the JTAG idle to use for MEM-AP
 memory bus access [0-255], giving additional time to respond to reads.
 If @var{value} is defined, first assigns that.
+
+The command acts on the currently selected AP. It can be used in a
+configuration file, before @command{init}. A value assigned by this command is
+kept: the default value, which a target sets while it is examined, is not
+applied to that AP.
 @end deffn
 
 @deffn {Command} {$dap_name apcsw} [value [mask]]

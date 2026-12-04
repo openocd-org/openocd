@@ -3012,7 +3012,7 @@ static int cortex_a_examine_first(struct target *target)
 		return retval;
 	}
 
-	armv7a->debug_ap->memaccess_tck = 80;
+	dap_set_default_memaccess_tck(armv7a->debug_ap, 80);
 
 	if (!target->dbgbase_set) {
 		LOG_TARGET_DEBUG(target, "dbgbase is not set, trying to detect using the ROM table");

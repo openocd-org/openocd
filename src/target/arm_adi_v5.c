@@ -1254,6 +1254,7 @@ int dap_put_ap(struct adiv5_ap *ap)
 		/* defaults from dap_instance_init() */
 		ap->ap_num = DP_APSEL_INVALID;
 		ap->memaccess_tck = 255;
+		ap->memaccess_tck_configured = false;
 		ap->tar_autoincr_block = (1 << 10);
 		ap->csw_default = CSW_AHB_DEFAULT;
 		ap->cfg_reg = MEM_AP_REG_CFG_INVALID;
@@ -2677,6 +2678,7 @@ COMMAND_HANDLER(dap_memaccess_command)
 		}
 		COMMAND_PARSE_NUMBER(u32, CMD_ARGV[0], memaccess_tck);
 		ap->memaccess_tck = memaccess_tck;
+		ap->memaccess_tck_configured = true;
 		break;
 	default:
 		return ERROR_COMMAND_SYNTAX_ERROR;
@@ -3002,7 +3004,7 @@ const struct command_registration dap_instance_commands[] = {
 	{
 		.name = "memaccess",
 		.handler = dap_memaccess_command,
-		.mode = COMMAND_EXEC,
+		.mode = COMMAND_ANY,
 		.help = "set/get number of extra tck for MEM-AP memory "
 			"bus access [0-255]",
 		.usage = "[cycles]",
