@@ -65,6 +65,7 @@ proc find {filename} {
 		sifive
 		silabs
 		st
+		synwit
 		ti
 		toshiba
 	} {
