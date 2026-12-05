@@ -21,11 +21,11 @@
  *
  * On host run:
  * openocd -c "adapter driver remote_bitbang; remote_bitbang host raspberrypi; remote_bitbang port 7777" \
- *  -f target/stm32f1x.cfg
+ *  -f target/st/stm32f1x.cfg
  *
  * Or if you want to test UNIX sockets, run both on Raspberry Pi:
  * socat UNIX-LISTEN:/tmp/remotebitbang-socket,fork EXEC:"sudo ./remote_bitbang_sysfsgpio tck 11 tms 25 tdo 9 tdi 10"
- * openocd -c "adapter driver remote_bitbang; remote_bitbang host /tmp/remotebitbang-socket" -f target/stm32f1x.cfg
+ * openocd -c "adapter driver remote_bitbang; remote_bitbang host /tmp/remotebitbang-socket" -f target/st/stm32f1x.cfg
 */
 
 #include <sys/types.h>

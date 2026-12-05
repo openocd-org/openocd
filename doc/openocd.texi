@@ -11660,7 +11660,7 @@ baud with our custom divisor to get 12MHz)
 @example
 openocd -f interface/stlink.cfg \
 -c "transport select swd" \
--f target/stm32l1.cfg \
+-f target/st/stm32l1.cfg \
 -c "stm32l1.tpiu configure -protocol uart" \
 -c "stm32l1.tpiu configure -traceclk 24000000 -pin-freq 12000000" \
 -c "stm32l1.tpiu enable"

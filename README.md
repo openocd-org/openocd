@@ -44,7 +44,7 @@ openocd -f interface/ftdi/jtagkey2.cfg -c "transport select jtag" \
 
 ```sh
 openocd -f interface/stlink.cfg -c "transport select swd" \
-        -f target/stm32l0.cfg
+        -f target/st/stm32l0.cfg
 ```
 
 After OpenOCD startup, connect GDB with
