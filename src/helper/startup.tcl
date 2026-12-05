@@ -52,6 +52,7 @@ proc find {filename} {
 		gigadevice
 		lattice
 		nordic
+		nxp
 		qualcomm
 		raspberrypi
 		rockchip
