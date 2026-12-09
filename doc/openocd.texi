@@ -5070,6 +5070,12 @@ register during initial examination and when checking the sticky error bit.
 This bit is normally checked after setting the CSYSPWRUPREQ bit, but some
 devices do not set the ack bit until sometime later.
 
+@item @code{-power-down-on-exit}
+Specify this to clear the CDBGPWRUPREQ and CSYSPWRUPREQ bits in the ARM DAP
+DP CTRL/STAT register when OpenOCD exits, so that the debug and system power
+domains can be switched off and the target can enter a low-power mode.
+Without it, OpenOCD leaves the power-up requests set.
+
 @item @code{-dp-id} @var{number}
 @*Debug port identification number for SWD DPv2 multidrop.
 The @var{number} is written to bits 0..27 of DP TARGETSEL during DP selection.

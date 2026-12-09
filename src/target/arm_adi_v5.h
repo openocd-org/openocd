@@ -418,6 +418,9 @@ struct adiv5_dap {
 	 *  do not set this bit until later in the bringup sequence */
 	bool ignore_syspwrupack;
 
+	/** Clear the debug and system power-up requests when OpenOCD exits */
+	bool power_down_on_exit;
+
 	/** Value to select DP in SWD multidrop mode or DP_TARGETSEL_INVALID */
 	uint32_t multidrop_targetsel;
 	/** TPARTNO and TDESIGNER fields of multidrop_targetsel have been configured */
@@ -728,6 +731,7 @@ int mem_ap_write_buf_noincr(struct adiv5_ap *ap,
 /* Initialisation of the debug system, power domains and registers */
 int dap_dp_init(struct adiv5_dap *dap);
 int dap_dp_init_or_reconnect(struct adiv5_dap *dap);
+int dap_dp_power_down(struct adiv5_dap *dap);
 int mem_ap_init(struct adiv5_ap *ap);
 
 /* Invalidate cached DP select and cached TAR and CSW of all APs */

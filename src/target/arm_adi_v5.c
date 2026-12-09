@@ -888,6 +888,36 @@ int dap_dp_init_or_reconnect(struct adiv5_dap *dap)
 }
 
 /**
+ * Clear the debug and system power-up requests and wait until the DP
+ * acknowledges it, so that the debug and system power domains can be
+ * switched off and the target can enter a low-power mode.
+ *
+ * @param dap The DAP to power down.
+ */
+int dap_dp_power_down(struct adiv5_dap *dap)
+{
+	int retval;
+
+	LOG_DEBUG("%s", adiv5_dap_name(dap));
+
+	/*
+	 * Update the cached value too: clearing a sticky error while polling
+	 * writes it back to CTRL/STAT and must not request the power again.
+	 */
+	dap->dp_ctrl_stat &= ~(CDBGPWRUPREQ | CSYSPWRUPREQ);
+	retval = dap_queue_dp_write(dap, DP_CTRL_STAT, dap->dp_ctrl_stat);
+	if (retval != ERROR_OK)
+		return retval;
+
+	uint32_t ack_mask = CDBGPWRUPACK;
+	if (!dap->ignore_syspwrupack)
+		ack_mask |= CSYSPWRUPACK;
+
+	return dap_dp_poll_register(dap, DP_CTRL_STAT, ack_mask, 0,
+		DAP_POWER_DOMAIN_TIMEOUT);
+}
+
+/**
  * Initialize a DAP.  This sets up the power domains, prepares the DP
  * for further use, and arranges to use AP #0 for all AP operations
  * until dap_ap-select() changes that policy.

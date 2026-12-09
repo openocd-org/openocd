@@ -27,6 +27,7 @@ struct arm_dap_object {
 	struct adiv5_dap dap;
 	char *name;
 	const struct swd_driver *swd;
+	bool initialized;
 };
 
 static void dap_instance_init(struct adiv5_dap *dap)
@@ -98,6 +99,8 @@ static int dap_init_all(void)
 	list_for_each_entry(obj, &all_dap, lh) {
 		struct adiv5_dap *dap = &obj->dap;
 
+		obj->initialized = false;
+
 		/* with hla, dap is just a dummy */
 		if (transport_is_hla())
 			continue;
@@ -152,6 +155,8 @@ static int dap_init_all(void)
 			}
 			dap->asize = dpidr1 & DP_DPIDR1_ASIZE_MASK;
 		}
+
+		obj->initialized = true;
 	}
 
 	return ERROR_OK;
@@ -161,6 +166,23 @@ int dap_cleanup_all(void)
 {
 	struct arm_dap_object *obj, *tmp;
 	struct adiv5_dap *dap;
+
+	/*
+	 * Power down before any quit(): on SWD the first quit() switches the
+	 * whole bus away from SWD, so the other DAPs of a multidrop bus could
+	 * not be accessed any more.
+	 * Skip a DAP that never connected or lost the connection: an access
+	 * would try to (re)connect and power it up again.
+	 */
+	list_for_each_entry(obj, &all_dap, lh) {
+		dap = &obj->dap;
+		if (!dap->power_down_on_exit || !obj->initialized || dap->do_reconnect)
+			continue;
+
+		if (dap_dp_power_down(dap) != ERROR_OK)
+			LOG_WARNING("%s: failed to power down the debug domain",
+				adiv5_dap_name(dap));
+	}
 
 	list_for_each_entry_safe(obj, tmp, &all_dap, lh) {
 		dap = &obj->dap;
@@ -182,6 +204,7 @@ enum dap_cfg_param {
 	CFG_CHAIN_POSITION,
 	CFG_TAP,
 	CFG_IGNORE_SYSPWRUPACK,
+	CFG_POWER_DOWN_ON_EXIT,
 	CFG_DP_ID,
 	CFG_INSTANCE_ID,
 	CFG_ADIV6,
@@ -192,6 +215,7 @@ static const struct jim_nvp nvp_config_opts[] = {
 	{ .name = "-chain-position",     .value = CFG_CHAIN_POSITION },
 	{ .name = "-tap",                .value = CFG_TAP },
 	{ .name = "-ignore-syspwrupack", .value = CFG_IGNORE_SYSPWRUPACK },
+	{ .name = "-power-down-on-exit", .value = CFG_POWER_DOWN_ON_EXIT },
 	{ .name = "-dp-id",              .value = CFG_DP_ID },
 	{ .name = "-instance-id",        .value = CFG_INSTANCE_ID },
 	{ .name = "-adiv6",              .value = CFG_ADIV6 },
@@ -236,6 +260,9 @@ static int dap_configure(struct jim_getopt_info *goi, struct arm_dap_object *dap
 		}
 		case CFG_IGNORE_SYSPWRUPACK:
 			dap->dap.ignore_syspwrupack = true;
+			break;
+		case CFG_POWER_DOWN_ON_EXIT:
+			dap->dap.power_down_on_exit = true;
 			break;
 		case CFG_DP_ID: {
 			jim_wide w;
