@@ -95,6 +95,7 @@ static uint8_t ftdi_jtag_mode = JTAG_MODE;
 static bool swd_mode;
 
 #if BUILD_FTDI_CJTAG == 1
+#define FTDI_BITBANG_USE_FLUSH -8
 #define ESCAPE_SEQ_OAC_BIT2 28
 
 static void cjtag_reset_online_activate(void);
@@ -919,17 +920,37 @@ static void oscan1_mpsse_clock_tms_cs(struct mpsse_ctx *ctx, const uint8_t *out,
 }
 
 static void oscan1_mpsse_clock_tms_cs_out(struct mpsse_ctx *ctx, const uint8_t *out, unsigned int out_offset,
-			   unsigned int length, bool tdi, uint8_t mode)
+					   unsigned int length, bool tdi, uint8_t mode)
 {
 	oscan1_mpsse_clock_tms_cs(ctx, out, out_offset, 0, 0, length, tdi, mode);
 }
 
-static void cjtag_set_tck_tms_tdi(struct signal *tck, char tckvalue, struct signal *tms,
-				   char tmsvalue, struct signal *tdi, char tdivalue)
+static int cjtag_set_tck_tms(bool tckc_value,
+								struct signal *tmsc_out, char tmsc_out_value,
+								int bitbang_divisor)
 {
-	ftdi_set_signal(tms, tmsvalue);
-	ftdi_set_signal(tdi, tdivalue);
-	ftdi_set_signal(tck, tckvalue);
+	int retval = ftdi_set_signal(tmsc_out, tmsc_out_value);
+	if (retval != ERROR_OK)
+		return retval;
+
+	// TCKC (TCK) is fixed at BIT(0) of low byte
+	if (tckc_value)
+		output |= BIT(0);
+	else
+		output &= ~BIT(0);
+
+	/* We cannot use MPSSE clocked data shifts with fixed TCKC output.
+	 * Make a coarse timing by repeating MPSSE commands - MPSSE of FT232H
+	 * executes a sequence of 'set data bits' commands at 5 MHz.
+	 * Using flush slows it down to ~11 kHz at USB HS */
+	do {
+		mpsse_set_data_bits_low_byte(mpsse_ctx, output & 0xff, direction & 0xff);
+	} while (--bitbang_divisor > 1);
+
+	if (bitbang_divisor > FTDI_BITBANG_USE_FLUSH)
+		return ERROR_OK;
+
+	return mpsse_flush(mpsse_ctx);
 }
 
 static void cjtag_reset_online_activate(void)
@@ -938,7 +959,6 @@ static void cjtag_reset_online_activate(void)
 	non-activated state. Escape sequences are needed to bring the
 	TAP online and activated into the desired working mode. */
 
-	struct signal *tck = find_signal_by_name("TCK");
 	struct signal *tdi = find_signal_by_name("TDI");
 	struct signal *tms = find_signal_by_name("TMS");
 	struct signal *tdo = find_signal_by_name("TDO");
@@ -1066,11 +1086,6 @@ static void cjtag_reset_online_activate(void)
 		return;
 	}
 
-	if (!tck) {
-		LOG_ERROR("Can't run cJTAG online/activate escape sequences: TCK signal is not defined");
-		return;
-	}
-
 	if (!tdi) {
 		LOG_ERROR("Can't run cJTAG online/activate escape sequences: TDI signal is not defined");
 		return;
@@ -1096,9 +1111,14 @@ static void cjtag_reset_online_activate(void)
 	if (tmsc_en)
 		tms = tmsc_en;
 
+	// TMSC is enabled during whole sequence
+	ftdi_set_signal(tms, '1');
+
+	int divisor = DIV_ROUND_UP(MPSSE_CMDS_PER_MSEC, adapter_get_speed_khz());
+
 	/* Send the sequence to the adapter */
 	for (size_t i = 0; i < ARRAY_SIZE(sequence); i++)
-		cjtag_set_tck_tms_tdi(tck, sequence[i].tck, tms, sequence[i].tms, tdi, sequence[i].tdi);
+		cjtag_set_tck_tms(sequence[i].tck == '1', tdi, sequence[i].tdi, divisor);
 
 	/* If JScan3 mode, configure cJTAG adapter to 4-wire */
 	if (jscan3_mode)

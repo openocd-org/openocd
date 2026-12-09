@@ -452,6 +452,12 @@ static unsigned int buffer_write_space(struct mpsse_ctx *ctx)
 	return ctx->write_size - ctx->write_count - 1;
 }
 
+unsigned int mpsse_write_size(struct mpsse_ctx *ctx)
+{
+	/* Reserve one byte for SEND_IMMEDIATE */
+	return ctx->write_size - 1;
+}
+
 static unsigned int buffer_read_space(struct mpsse_ctx *ctx)
 {
 	return ctx->read_size - ctx->read_count;
