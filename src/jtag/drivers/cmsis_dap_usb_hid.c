@@ -34,6 +34,21 @@ struct cmsis_dap_backend_data {
 	hid_device *dev_handle;
 };
 
+static void cmsis_dap_hid_copy_string(char *dst, size_t size, const wchar_t *src)
+{
+	if (size == 0)
+		return;
+
+	dst[0] = '\0';
+	if (!src)
+		return;
+
+	size_t len = wcstombs(dst, src, size - 1);
+	if (len == (size_t)-1)
+		len = 0;
+	dst[len] = '\0';
+}
+
 struct cmsis_dap_report_size {
 	unsigned short vid;
 	unsigned short pid;
@@ -157,6 +172,11 @@ static int cmsis_dap_hid_open(struct cmsis_dap *dap, const uint16_t vids[], cons
 		LOG_ERROR("unable to allocate memory");
 		return ERROR_FAIL;
 	}
+
+	/* The strings are freed by hid_free_enumeration() */
+	cmsis_dap_hid_copy_string(dap->usb.vendor, sizeof(dap->usb.vendor), cur_dev->manufacturer_string);
+	cmsis_dap_hid_copy_string(dap->usb.product, sizeof(dap->usb.product), cur_dev->product_string);
+	cmsis_dap_hid_copy_string(dap->usb.serial, sizeof(dap->usb.serial), cur_dev->serial_number);
 
 	dev = hid_open_path(cur_dev->path);
 	hid_free_enumeration(devs);

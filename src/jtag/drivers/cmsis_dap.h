@@ -30,6 +30,18 @@ struct pending_request_block {
 	uint8_t command;
 };
 
+#define CMSIS_DAP_USB_STRING_SIZE	128
+
+/* USB strings of the opened adapter, as reported by the USB backend.
+ * DAP_Info returns no Vendor Name, Product Name or Serial Number (Len = 0)
+ * when the USB device information is to be used instead.
+ * An empty string means not available, e.g. with a non-USB backend. */
+struct cmsis_dap_usb_info {
+	char vendor[CMSIS_DAP_USB_STRING_SIZE];
+	char product[CMSIS_DAP_USB_STRING_SIZE];
+	char serial[CMSIS_DAP_USB_STRING_SIZE];
+};
+
 struct cmsis_dap {
 	struct cmsis_dap_backend_data *bdata;
 	const struct cmsis_dap_backend *backend;
@@ -62,6 +74,8 @@ struct cmsis_dap {
 
 	uint32_t swo_buf_sz;
 	bool trace_enabled;
+
+	struct cmsis_dap_usb_info usb;
 };
 
 /* Read mode */

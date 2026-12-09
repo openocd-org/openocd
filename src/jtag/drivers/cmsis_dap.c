@@ -297,6 +297,9 @@ static int cmsis_dap_open(void)
 			retval = backend->open(dap, adapter_usb_get_vids(), adapter_usb_get_pids(), adapter_get_required_serial());
 			if (retval == ERROR_OK)
 				break;
+
+			/* Do not pass the strings of a failed backend to the next one */
+			memset(&dap->usb, 0, sizeof(dap->usb));
 		}
 	}
 
@@ -1193,6 +1196,17 @@ static int cmsis_dap_swd_read_reg(uint8_t cmd, uint32_t *value, uint32_t ap_dela
 	return ERROR_OK;	/* TODO: return error instead of queuing it */
 }
 
+/* The CMSIS-DAP specification: Vendor Name, Product Name and Serial Number
+ * may return no string (Len = 0); the USB device information is used then. */
+static void cmsis_dap_log_info_string(const char *name, const uint8_t *data,
+		const char *usb_string)
+{
+	if (data[0]) /* strlen */
+		LOG_INFO("CMSIS-DAP: %s = %.*s", name, data[0], &data[1]);
+	else if (usb_string[0])
+		LOG_INFO("CMSIS-DAP: %s = %s", name, usb_string);
+}
+
 static int cmsis_dap_get_serial_info(void)
 {
 	uint8_t *data;
@@ -1201,8 +1215,7 @@ static int cmsis_dap_get_serial_info(void)
 	if (retval != ERROR_OK)
 		return retval;
 
-	if (data[0]) /* strlen */
-		LOG_INFO("CMSIS-DAP: Serial# = %.*s", data[0], &data[1]);
+	cmsis_dap_log_info_string("Serial#", data, cmsis_dap_handle->usb.serial);
 
 	return ERROR_OK;
 }
@@ -1215,15 +1228,13 @@ static int cmsis_dap_get_product_info(void)
 	if (retval != ERROR_OK)
 		return retval;
 
-	if (data[0]) /* strlen */
-		LOG_INFO("CMSIS-DAP: Vendor = %.*s", data[0], &data[1]);
+	cmsis_dap_log_info_string("Vendor", data, cmsis_dap_handle->usb.vendor);
 
 	retval = cmsis_dap_cmd_dap_info(INFO_ID_PRODUCT, &data);
 	if (retval != ERROR_OK)
 		return retval;
 
-	if (data[0]) /* strlen */
-		LOG_INFO("CMSIS-DAP: Product = %.*s", data[0], &data[1]);
+	cmsis_dap_log_info_string("Product", data, cmsis_dap_handle->usb.product);
 
 	retval = cmsis_dap_cmd_dap_info(INFO_ID_TD_VEND, &data);
 	if (retval != ERROR_OK)

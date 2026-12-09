@@ -59,6 +59,17 @@ struct cmsis_dap_backend_data {
 
 static int cmsis_dap_usb_interface = -1;
 
+static void cmsis_dap_usb_copy_string(char *dst, size_t size, const char *src)
+{
+	if (size == 0)
+		return;
+
+	size_t len = strnlen(src, size - 1);
+
+	memcpy(dst, src, len);
+	dst[len] = '\0';
+}
+
 static void cmsis_dap_usb_close(struct cmsis_dap *dap);
 static int cmsis_dap_usb_alloc(struct cmsis_dap *dap, unsigned int pkt_sz);
 static void cmsis_dap_usb_free(struct cmsis_dap *dap);
@@ -338,6 +349,15 @@ static int cmsis_dap_usb_open(struct cmsis_dap *dap, const uint16_t vids[], cons
 
 			LOG_INFO("Using CMSIS-DAPv2 interface with VID:PID=0x%04x:0x%04x, serial=%s",
 					dev_desc.idVendor, dev_desc.idProduct, dev_serial);
+
+			if (dev_desc.iManufacturer > 0) {
+				err = libusb_get_string_descriptor_ascii(dev_handle, dev_desc.iManufacturer,
+						(uint8_t *)dap->usb.vendor, sizeof(dap->usb.vendor));
+				if (err < 0)
+					dap->usb.vendor[0] = '\0';
+			}
+			cmsis_dap_usb_copy_string(dap->usb.product, sizeof(dap->usb.product), product_string);
+			cmsis_dap_usb_copy_string(dap->usb.serial, sizeof(dap->usb.serial), dev_serial);
 
 			int current_config;
 			err = libusb_get_configuration(dev_handle, &current_config);
