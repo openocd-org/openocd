@@ -680,6 +680,9 @@ static int ftdi_execute_command(struct jtag_command *cmd)
 {
 	switch (cmd->type) {
 #if BUILD_FTDI_CJTAG == 1
+	/* TODO: Remove!
+	 * This is actually dead code because ftdi implements .reset in
+	 * struct adapter_driver and therefore JTAG_RESET is not queued */
 	case JTAG_RESET:
 		if (cmd->cmd.reset->trst)
 			cjtag_reset_online_activate(); /* put the target (back) into selected cJTAG mode */
@@ -689,7 +692,11 @@ static int ftdi_execute_command(struct jtag_command *cmd)
 		return ftdi_execute_runtest(cmd);
 	case JTAG_TLR_RESET:
 #if BUILD_FTDI_CJTAG == 1
-		cjtag_reset_online_activate(); /* put the target (back) into selected cJTAG mode */
+		if (oscan1_mode || jscan3_mode) {
+			/* put the target (back) into selected cJTAG mode */
+			cjtag_reset_online_activate();
+			return ERROR_OK;
+		}
 #endif
 		return ftdi_execute_statemove(cmd);
 	case JTAG_PATHMOVE:
