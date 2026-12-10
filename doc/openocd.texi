@@ -2896,6 +2896,17 @@ Some JTAG probes like the Digilent JTAG-HS2, support cJTAG by using a
 separate pin to control when TMS is driven onto TMSC. You can use such
 probes by defining the signal TMSC_EN using
 @command{ftdi layout_signal TMSC_EN -data <mask>}.
+
+@b{Issue:} Because the initialization sequence is sent directly from the adapter
+driver the TAPC state is not followed in the JTAG layer. The fixed sequence leaves
+the device TAPC in @sc{run/idle} state whereas the JTAG layer state tracing
+is out of sync at @sc{reset}. Moreover state move from @sc{reset} directly
+to @sc{drshift} stays for another 3 TCK periods at @sc{reset}: it may
+act as another TLR and reset just configured OScan1 mode to the base
+IEEE 1149.1 4-wire mode.
+
+A workaround which synchronizes TAPC state with JTAG layer state tracing:
+@command{jtag configure kx.cpu -event post-reset "runtest 1"}
 @end deffn
 
 @deffn {Command} {ftdi jscan3_mode} on|off
@@ -2905,6 +2916,9 @@ in chips whose JTAG port is only compliant with the cJTAG standard (IEEE 1149.7)
 Since cJTAG needs a 2-wire escape sequence to select the operating mode,
 a cJTAG adapter like ARM-JTAG-SWD by Olimex is still required. This means
 that a cJTAG probe configuration script must be used too.
+
+See also the issue in @command{ftdi oscan1_mone}, may be relevant
+for JScan3 mode as well.
 @end deffn
 
 @deffn {Command} {ftdi layout_signal} name [@option{-data}|@option{-ndata} data_mask] [@option{-input}|@option{-ninput} input_mask] [@option{-oe}|@option{-noe} oe_mask] [@option{-alias}|@option{-nalias} name]

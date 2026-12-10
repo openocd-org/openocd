@@ -168,10 +168,12 @@ static const struct tms_sequences short_tms_seqs[6][6] = { /* [from_state_ndx][t
 	*->RESET		tried the 5 bit reset and it gave me problems, 7 bits seems to
 					work better on ARM9 with ft2232 driver.  (Dick)
 
+REVISIT - see below
 	RESET->DRSHIFT add 1 extra clock cycles in the RESET state before advancing.
 					needed on ARM9 with ft2232 driver.  (Dick)
 					(For a total of *THREE* extra clocks in RESET; NOP.)
 
+REVISIT - see below
 	RESET->IRSHIFT add 1 extra clock cycles in the RESET state before advancing.
 					needed on ARM9 with ft2232 driver.  (Dick)
 					(For a total of *TWO* extra clocks in RESET; NOP.)
@@ -182,6 +184,17 @@ static const struct tms_sequences short_tms_seqs[6][6] = { /* [from_state_ndx][t
 
 	The X-to-X transitions always add clocks; from *SHIFT, they go
 	via IDLE and thus *DO HAVE SIDE EFFECTS* (capture and update).
+
+REVISIT:
+	Staying in RESET state at the beginning of state move to mainly DRSHIFT
+	(3 clocks with TMS 1) and also to IRSHIFT (2 clocks with TMS 1)
+	is dangerous in cJTAG modes as the device may interpret it as another
+	TLR and reset back to the base IEEE 1149.1 4-wire mode. It happens
+	after 'ftdi oscan1_mode' hardwired init (observed on a logic analyzer)
+	together with the TAP tracking going out of sync.
+
+	Couldn't the problem with ARM9 be caused by the timing? Either TLR sequence
+	is too short or missing RUN/IDLEs after it?
 */
 
 /* to state: */
