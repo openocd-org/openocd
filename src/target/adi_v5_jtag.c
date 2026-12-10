@@ -685,8 +685,7 @@ static int jtagdp_transaction_endcheck(struct adiv5_dap *dap)
 	 * being reset. The value is garbage then, do not interpret it.
 	 * The IR scan queued before may not have taken effect either: mark the
 	 * cached IR as unknown, so the next access scans IR again.
-	 * REVISIT: after a WAIT the value is UNKNOWN as well (ADIv6, IHI 0074D,
-	 * B3.4). The ACK of a SELECT write that adi_jtag_dp_scan_u32() may
+	 * REVISIT: the ACK of a SELECT write that adi_jtag_dp_scan_u32() may
 	 * queue before the read is not checked.
 	 */
 	if (!jtagdp_ack_is_valid(dap, ack_read) || !jtagdp_ack_is_valid(dap, ack_rdbuff)) {
@@ -698,22 +697,33 @@ static int jtagdp_transaction_endcheck(struct adiv5_dap *dap)
 
 	/* REVISIT also STICKYCMP, for pushed comparisons (nyet used) */
 
-	/* Check for STICKYERR */
-	if (ctrlstat & SSTICKYERR) {
-		LOG_DEBUG("jtag-dp: CTRL/STAT 0x%" PRIx32, ctrlstat);
-		/* Check power to debug regions */
-		pwrmask = CDBGPWRUPREQ | CDBGPWRUPACK | CSYSPWRUPREQ;
-		if (!dap->ignore_syspwrupack)
-			pwrmask |= CSYSPWRUPACK;
-		if ((ctrlstat & pwrmask) != pwrmask) {
-			LOG_ERROR("Debug regions are unpowered, an unexpected reset might have happened");
-			dap->do_reconnect = true;
-		}
+	/* Check for an unhandled WAIT, STICKYERR and STICKYORUN.
+	 * On WAIT the returned CTRL/STAT value is UNKNOWN and the read was
+	 * discarded (ADIv6, IHI 0074D, B3.4), so do not interpret it.
+	 * jtagdp_overrun_check() clears STICKYORUN after a WAIT, but not when
+	 * it returns on an invalid ACK or when its own clear gets a WAIT. While
+	 * STICKYORUN is set the DP drops every AP access (ADIv6, IHI 0074D,
+	 * B3.4), so clear it here as well.
+	 */
+	bool unhandled_wait = ack_read == JTAG_ACK_WAIT || ack_rdbuff == JTAG_ACK_WAIT;
+	if (unhandled_wait || (ctrlstat & (SSTICKYERR | SSTICKYORUN))) {
+		if (unhandled_wait) {
+			LOG_ERROR("JTAG-DP clearing sticky due to not recovered and possibly still pending WAIT");
+		} else {
+			LOG_DEBUG("jtag-dp: CTRL/STAT 0x%" PRIx32, ctrlstat);
+			/* Check power to debug regions */
+			pwrmask = CDBGPWRUPREQ | CDBGPWRUPACK | CSYSPWRUPREQ;
+			if (!dap->ignore_syspwrupack)
+				pwrmask |= CSYSPWRUPACK;
+			if ((ctrlstat & pwrmask) != pwrmask) {
+				LOG_ERROR("Debug regions are unpowered, an unexpected reset might have happened");
+				dap->do_reconnect = true;
+			}
 
-		if (ctrlstat & SSTICKYERR)
-			LOG_ERROR("JTAG-DP STICKY ERROR");
-		if (ctrlstat & SSTICKYORUN)
-			LOG_DEBUG("JTAG-DP STICKY OVERRUN");
+			LOG_ERROR("JTAG-DP STICKY%s%s",
+					(ctrlstat & SSTICKYERR) ? " ERROR" : "",
+					(ctrlstat & SSTICKYORUN) ? " OVERRUN" : "");
+		}
 
 		/* Clear Sticky Error and Sticky Overrun Bits */
 		retval = adi_jtag_scan_inout_check_u32(dap, JTAG_DP_DPACC,
