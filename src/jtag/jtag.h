@@ -146,6 +146,12 @@ struct jtag_tap {
 void jtag_tap_init(struct jtag_tap *tap);
 void jtag_tap_free(struct jtag_tap *tap);
 
+static inline void jtag_ir_cache_invalidate(struct jtag_tap *tap)
+{
+	/* Mark the cached IR as BYPASS (all ones) so the next access scans IR again */
+	buf_set_ones(tap->cur_instr, tap->ir_length);
+}
+
 struct jtag_tap *jtag_all_taps(void);
 const char *jtag_tap_name(const struct jtag_tap *tap);
 struct jtag_tap *jtag_tap_by_string(const char *dotted_name);

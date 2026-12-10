@@ -683,12 +683,15 @@ static int jtagdp_transaction_endcheck(struct adiv5_dap *dap)
 
 	/* An invalid ACK means the DP did not answer, e.g. while the target is
 	 * being reset. The value is garbage then, do not interpret it.
+	 * The IR scan queued before may not have taken effect either: mark the
+	 * cached IR as unknown, so the next access scans IR again.
 	 * REVISIT: after a WAIT the value is UNKNOWN as well (ADIv6, IHI 0074D,
 	 * B3.4). The ACK of a SELECT write that adi_jtag_dp_scan_u32() may
 	 * queue before the read is not checked.
 	 */
 	if (!jtagdp_ack_is_valid(dap, ack_read) || !jtagdp_ack_is_valid(dap, ack_rdbuff)) {
 		LOG_DEBUG("Invalid ACK (%1x, %1x) reading CTRL/STAT", ack_read, ack_rdbuff);
+		jtag_ir_cache_invalidate(dap->tap);
 		retval = ERROR_JTAG_DEVICE_ERROR;
 		goto done;
 	}
@@ -733,6 +736,11 @@ static int jtag_connect(struct adiv5_dap *dap)
 {
 	dap->do_reconnect = false;
 	dap_invalidate_cache(dap);
+
+	/* A reconnect follows a suspected reset of the target. The IR may differ
+	 * from the cached value then, so scan it again on the next access.
+	 */
+	jtag_ir_cache_invalidate(dap->tap);
 
 	return dap_dp_init(dap);
 }
