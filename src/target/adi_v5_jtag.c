@@ -649,20 +649,49 @@ static int jtagdp_overrun_check(struct adiv5_dap *dap)
 	return retval;
 }
 
+/* An ACK the DP can send: OK/FAULT, WAIT or, on ADIv6, OK.
+ * Any other value means the DP did not answer the scan.
+ */
+static bool jtagdp_ack_is_valid(struct adiv5_dap *dap, uint8_t ack)
+{
+	return ack == JTAG_ACK_OK_FAULT || ack == JTAG_ACK_WAIT
+		|| (is_adiv6(dap) && ack == JTAG_ACK_OK);
+}
+
 static int jtagdp_transaction_endcheck(struct adiv5_dap *dap)
 {
 	int retval;
 	uint32_t ctrlstat, pwrmask;
+	uint8_t ack_read = 0, ack_rdbuff = 0;
 
 	/* too expensive to call keep_alive() here */
 
-	/* Post CTRL/STAT read; discard any previous posted read value
-	 * but collect its ACK status.
+	/* Post CTRL/STAT read and collect the value from RDBUFF.
+	 * Keep the ACKs of both scans.
 	 */
-	retval = adi_jtag_scan_inout_check_u32(dap, JTAG_DP_DPACC,
-			DP_CTRL_STAT, DPAP_READ, 0, &ctrlstat, 0);
+	retval = adi_jtag_dp_scan_u32(dap, JTAG_DP_DPACC, DP_CTRL_STAT,
+			DPAP_READ, 0, NULL, 0, &ack_read);
 	if (retval != ERROR_OK)
 		goto done;
+	retval = adi_jtag_dp_scan_u32(dap, JTAG_DP_DPACC, DP_RDBUFF,
+			DPAP_READ, 0, &ctrlstat, 0, &ack_rdbuff);
+	if (retval != ERROR_OK)
+		goto done;
+	retval = jtag_execute_queue();
+	if (retval != ERROR_OK)
+		goto done;
+
+	/* An invalid ACK means the DP did not answer, e.g. while the target is
+	 * being reset. The value is garbage then, do not interpret it.
+	 * REVISIT: after a WAIT the value is UNKNOWN as well (ADIv6, IHI 0074D,
+	 * B3.4). The ACK of a SELECT write that adi_jtag_dp_scan_u32() may
+	 * queue before the read is not checked.
+	 */
+	if (!jtagdp_ack_is_valid(dap, ack_read) || !jtagdp_ack_is_valid(dap, ack_rdbuff)) {
+		LOG_DEBUG("Invalid ACK (%1x, %1x) reading CTRL/STAT", ack_read, ack_rdbuff);
+		retval = ERROR_JTAG_DEVICE_ERROR;
+		goto done;
+	}
 
 	/* REVISIT also STICKYCMP, for pushed comparisons (nyet used) */
 
