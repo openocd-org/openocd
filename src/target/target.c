@@ -3681,7 +3681,7 @@ COMMAND_HANDLER(handle_load_image_command)
 	for (unsigned int i = 0; i < image.num_sections; i++) {
 		retval = CALL_COMMAND_HANDLER(detect_breakpoints_in_section, target, image.sections[i]);
 		if (retval != ERROR_OK)
-			return retval;
+			break;
 
 		buffer = malloc(image.sections[i].size);
 		if (!buffer) {
@@ -3790,11 +3790,10 @@ COMMAND_HANDLER(handle_dump_image_command)
 	if (retval == ERROR_OK && duration_measure(&bench) == ERROR_OK) {
 		size_t filesize;
 		retval = fileio_size(fileio, &filesize);
-		if (retval != ERROR_OK)
-			return retval;
-		command_print(CMD,
-				"dumped %zu bytes in %fs (%0.3f KiB/s)", filesize,
-				duration_elapsed(&bench), duration_kbps(&bench, filesize));
+		if (retval == ERROR_OK)
+			command_print(CMD,
+					"dumped %zu bytes in %fs (%0.3f KiB/s)", filesize,
+					duration_elapsed(&bench), duration_kbps(&bench, filesize));
 	}
 
 	retvaltemp = fileio_close(fileio);
