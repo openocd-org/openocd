@@ -5113,6 +5113,17 @@ initialization, too.
 
 The following commands exist as subcommands of DAP instances:
 
+@deffn {Command} {$dap_name configure} configparams...
+Changes the run-time switchable options of an existing DAP. The other
+options of @command{dap create} can only be given when the DAP is created.
+@end deffn
+
+@deffn {Command} {$dap_name cget} queryparm
+Returns the value of one option accepted by @command{dap create},
+for example @option{-tap}. Options without an argument return @code{true}
+or @code{false}.
+@end deffn
+
 @deffn {Command} {$dap_name info} [@var{num}|@option{root}]
 Displays the ROM table for MEM-AP @var{num},
 defaulting to the currently selected AP.
