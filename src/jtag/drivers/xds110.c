@@ -1061,6 +1061,20 @@ static int xds110_swd_switch_seq(enum swd_special_seq seq)
 			success = cjtag_connect(MODE_JTAG);
 		}
 		break;
+	/* Usually not fatal as ADI SWD layer works around it using the direct sequence
+	 * But new devices may not accept the direct sequences. Use a warning though */
+	case JTAG_TO_DORMANT:
+		LOG_WARNING("XDS110 does not support JTAG-to-DORMANT switching sequence");
+		return ERROR_NOT_IMPLEMENTED;
+	case SWD_TO_DORMANT:
+		LOG_WARNING("XDS110 does not support SWD-to-DORMANT switching sequence");
+		return ERROR_NOT_IMPLEMENTED;
+	case DORMANT_TO_SWD:
+		LOG_WARNING("XDS110 does not support DORMANT-to-SWD switching sequence");
+		return ERROR_NOT_IMPLEMENTED;
+	case DORMANT_TO_JTAG:
+		LOG_WARNING("XDS110 does not support DORMANT-to-JTAG switching sequence");
+		return ERROR_NOT_IMPLEMENTED;
 	default:
 		LOG_ERROR("Sequence %d not supported", seq);
 		return ERROR_NOT_IMPLEMENTED;
