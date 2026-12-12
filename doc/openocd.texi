@@ -9828,7 +9828,7 @@ Accordingly, both are called PLDs here.
 As it does for JTAG TAPs, debug targets, and flash chips (both NOR and NAND),
 OpenOCD maintains a list of PLDs available for use in various commands.
 Also, each such PLD requires a driver. PLD drivers may also be needed to program
-SPI flash connected to the FPGA to store the bitstream (@xref{jtagspi} for details).
+SPI flash connected to the FPGA to store the bitstream (@pxref{jtagspi} for details).
 
 They are referenced by the name which was given when the pld was created or
 the number shown by the @command{pld devices} command.
