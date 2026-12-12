@@ -362,6 +362,9 @@ struct adiv5_dap {
 	size_t cmd_pool_size;
 
 	struct jtag_tap *tap;
+
+	uint32_t dp_dpidr;	/** cached DP_DPIDR value or zero if not valid */
+
 	/* Control config */
 	uint32_t dp_ctrl_stat;
 
