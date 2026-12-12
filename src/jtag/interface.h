@@ -139,6 +139,9 @@ int tap_move_ndx(enum tap_state astate);
  */
 bool tap_is_state_stable(enum tap_state astate);
 
+/** returns true if the \a state is TAP_DRSHIFT or TAP_IRSHIFT */
+bool tap_is_shift_state(enum tap_state state);
+
 /**
  * Function tap_state_transition
  * takes a current TAP state and returns the next state according to the tms value.

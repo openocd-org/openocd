@@ -244,6 +244,11 @@ bool tap_is_state_stable(enum tap_state astate)
 	return is_stable;
 }
 
+bool tap_is_shift_state(enum tap_state state)
+{
+	return state == TAP_DRSHIFT || state == TAP_IRSHIFT;
+}
+
 enum tap_state tap_state_transition(enum tap_state cur_state, bool tms)
 {
 	enum tap_state new_state;
