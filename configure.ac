@@ -17,6 +17,7 @@ AS_IF([test "x$MAKEINFO" = "x"], [
 AC_SUBST([MAKEINFO])
 
 AM_INIT_AUTOMAKE([foreign -Wall -Wno-portability dist-bzip2 dist-zip subdir-objects])
+AM_SILENT_RULES([yes])
 
 AC_CONFIG_HEADERS([config.h])
 
