@@ -51,6 +51,9 @@ static struct adiv5_dap *swd_multidrop_selected_dap;
 
 static bool swd_multidrop_in_swd_state;
 
+/* Set when the adapter returns ERROR_NOT_IMPLEMENTED for a dormant sequence */
+static bool swd_adapter_no_dormant;
+
 enum swd_recovery_mode {
 	SWD_RECOVERY_QUEUE,
 	SWD_RECOVERY_RUN
@@ -439,17 +442,26 @@ static int swd_connect_single(struct adiv5_dap *dap)
 
 	for (unsigned int retry_after_timeout = 0; ; ) {
 		if (dpidr_read_retval != ERROR_OK) {
-			if (dap->switch_through_dormant) {
-				if (switch_to_dormant) {
-					swd_send_sequence(dap, SWD_TO_DORMANT);
-					switch_to_dormant = false;
-				} else {
-					swd_send_sequence(dap, JTAG_TO_DORMANT);
+			retval = ERROR_NOT_IMPLEMENTED;
+			if (dap->switch_through_dormant && !swd_adapter_no_dormant) {
+				if (switch_to_dormant)
+					retval = swd_send_sequence(dap, SWD_TO_DORMANT);
+				else
+					retval = swd_send_sequence(dap, JTAG_TO_DORMANT);
+
+				if (retval != ERROR_NOT_IMPLEMENTED)
+					retval = swd_send_sequence(dap, DORMANT_TO_SWD);
+
+				if (retval == ERROR_NOT_IMPLEMENTED) {
+					LOG_DEBUG("Adapter cannot switch through dormant, use JTAG-to-SWD");
+					swd_adapter_no_dormant = true;
 				}
-				swd_send_sequence(dap, DORMANT_TO_SWD);
-			} else {
-				swd_send_sequence(dap, JTAG_TO_SWD);
 			}
+			switch_to_dormant = false;
+
+			/* Without dormant, use the direct sequence */
+			if (retval == ERROR_NOT_IMPLEMENTED)
+				swd_send_sequence(dap, JTAG_TO_SWD);
 
 			/* Clear link state, including the SELECT cache. */
 			dap->do_reconnect = false;
