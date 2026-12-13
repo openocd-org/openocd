@@ -60,6 +60,7 @@ proc find {filename} {
 		gigadevice
 		hisilicon
 		infineon
+		intel
 		lattice
 		marvell
 		microchip
