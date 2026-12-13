@@ -60,6 +60,7 @@ proc find {filename} {
 		lattice
 		marvell
 		microchip
+		nanoxplore
 		nordic
 		nuvoton
 		nxp
