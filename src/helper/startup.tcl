@@ -54,6 +54,7 @@ proc find {filename} {
 		bouffalolab
 		broadcom
 		cirrus
+		cortina
 		espressif
 		generalplus
 		gigadevice
