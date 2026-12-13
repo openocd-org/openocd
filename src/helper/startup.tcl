@@ -71,6 +71,7 @@ proc find {filename} {
 		rockchip
 		samsung
 		sifive
+		sigma
 		silabs
 		st
 		synwit
