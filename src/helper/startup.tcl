@@ -53,6 +53,7 @@ proc find {filename} {
 		andestech
 		bouffalolab
 		broadcom
+		cirrus
 		espressif
 		gigadevice
 		hisilicon
