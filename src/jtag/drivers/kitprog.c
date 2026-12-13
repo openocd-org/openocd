@@ -665,6 +665,24 @@ static int kitprog_swd_switch_seq(enum swd_special_seq seq)
 		if (kitprog_swd_seq(SEQUENCE_LINE_RESET) != ERROR_OK)
 			return ERROR_FAIL;
 		break;
+	/* Usually not fatal, because the ADI SWD layer falls back to the direct
+	 * sequence. Newer devices may not accept it, so warn. */
+	case JTAG_TO_DORMANT:
+		LOG_WARNING("KitProg does not support JTAG-to-DORMANT switching sequence");
+		return ERROR_NOT_IMPLEMENTED;
+	case SWD_TO_DORMANT:
+		LOG_WARNING("KitProg does not support SWD-to-DORMANT switching sequence");
+		return ERROR_NOT_IMPLEMENTED;
+	case DORMANT_TO_SWD:
+		LOG_WARNING("KitProg does not support DORMANT-to-SWD switching sequence");
+		return ERROR_NOT_IMPLEMENTED;
+	case DORMANT_TO_JTAG:
+		LOG_WARNING("KitProg does not support DORMANT-to-JTAG switching sequence");
+		return ERROR_NOT_IMPLEMENTED;
+	/* Without this sequence the DP may stay in SWD after quit */
+	case SWD_TO_JTAG:
+		LOG_WARNING("KitProg does not support SWD-to-JTAG switching sequence");
+		return ERROR_NOT_IMPLEMENTED;
 	default:
 		LOG_ERROR("Sequence %d not supported.", seq);
 		return ERROR_NOT_IMPLEMENTED;
