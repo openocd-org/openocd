@@ -818,7 +818,12 @@ static int eud_convert_speed(unsigned int khz, unsigned int *speed_index)
 	unsigned int min_khz = eud_speed_khz[ARRAY_SIZE(eud_speed_khz) - 1];
 	static unsigned int warned_khz;
 
-	if (khz > 0 && khz < min_khz && khz != warned_khz) {
+	if (khz == 0) {
+		LOG_WARNING("RCLK not supported");
+		return ERROR_FAIL;
+	}
+
+	if (khz < min_khz && khz != warned_khz) {
 		LOG_WARNING("EUD: %u kHz is below the lowest supported SWD clock, using %u kHz",
 				khz, min_khz);
 		warned_khz = khz;
