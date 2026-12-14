@@ -306,16 +306,14 @@ int adapter_get_speed(unsigned int *adapter_specific)
 {
 	switch (adapter_config.clock_mode) {
 	case CLOCK_MODE_KHZ:
-		adapter_khz_to_speed(adapter_get_speed_khz(), adapter_specific);
-		break;
+		return adapter_khz_to_speed(adapter_get_speed_khz(), adapter_specific);
 	case CLOCK_MODE_RCLK:
-		adapter_rclk_to_speed(adapter_config.rclk_fallback_speed_khz, adapter_specific);
-		break;
+		return adapter_rclk_to_speed(adapter_config.rclk_fallback_speed_khz,
+				adapter_specific);
 	default:
 		LOG_ERROR("BUG: unknown adapter clock mode");
 		return ERROR_FAIL;
 	}
-	return ERROR_OK;
 }
 
 int adapter_get_speed_readable(unsigned int *out_speed_khz)
