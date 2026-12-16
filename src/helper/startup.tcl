@@ -60,6 +60,7 @@ proc find {filename} {
 		generalplus
 		gigadevice
 		hisilicon
+		hitex
 		infineon
 		intel
 		lattice
