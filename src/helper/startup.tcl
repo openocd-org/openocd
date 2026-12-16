@@ -51,6 +51,7 @@ proc find {filename} {
 		adi
 		altera
 		andestech
+		arm
 		bouffalolab
 		broadcom
 		cirrus
