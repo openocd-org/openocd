@@ -61,6 +61,7 @@ proc find {filename} {
 		gigadevice
 		hisilicon
 		hitex
+		incircuit
 		infineon
 		intel
 		lattice
