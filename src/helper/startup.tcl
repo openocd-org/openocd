@@ -77,6 +77,7 @@ proc find {filename} {
 		realtek
 		rockchip
 		samsung
+		seeedstudio
 		sifive
 		sigma
 		silabs
