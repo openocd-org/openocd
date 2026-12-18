@@ -70,6 +70,7 @@ proc find {filename} {
 		nanoxplore
 		nordic
 		nuvoton
+		nvidia
 		nxp
 		onsemi
 		qualcomm
