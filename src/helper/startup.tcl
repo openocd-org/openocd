@@ -54,6 +54,7 @@ proc find {filename} {
 		arm
 		bouffalolab
 		broadcom
+		cdns
 		cirrus
 		cortina
 		espressif
