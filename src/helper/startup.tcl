@@ -60,6 +60,7 @@ proc find {filename} {
 		espressif
 		generalplus
 		gigadevice
+		gumstix
 		hisilicon
 		hitex
 		incircuit
