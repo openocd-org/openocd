@@ -84,6 +84,7 @@ proc find {filename} {
 		sifive
 		sigma
 		silabs
+		sinara
 		st
 		synwit
 		ti
