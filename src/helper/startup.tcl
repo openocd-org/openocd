@@ -56,6 +56,7 @@ proc find {filename} {
 		broadcom
 		cdns
 		cirrus
+		colognechip
 		cortina
 		espressif
 		generalplus
