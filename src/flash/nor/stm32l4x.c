@@ -402,6 +402,10 @@ static const struct stm32l4_rev stm32l47_l48xx_revs[] = {
 	{ 0x1000, "1" }, { 0x1001, "2" }, { 0x1003, "3" }, { 0x1007, "4" }
 };
 
+static const struct stm32l4_rev stm32h50xx_revs[] = {
+	{ 0x1000, "A" }, { 0x1001, "Z" }, { 0x1002, "Y" },
+};
+
 static const struct stm32l4_rev stm32h52_h53xx_revs[] = {
 	{ 0x1000, "A" }, { 0x1001, "Z" }, { 0x1007, "X" },
 };
@@ -569,6 +573,20 @@ static const struct stm32l4_part_info stm32l4_parts[] = {
 	  .fsize_addr            = 0x0BFA07A0,
 	  .otp_base              = 0x0BFA0000,
 	  .otp_size              = 512,
+	},
+	{
+	  .id                    = DEVID_STM32H50XX,
+	  .revs                  = stm32h50xx_revs,
+	  .num_revs              = ARRAY_SIZE(stm32h50xx_revs),
+	  .device_str            = "STM32H50xx",
+	  .max_flash_size_kb     = 128,
+	  .flags                 = F_HAS_DUAL_BANK | F_QUAD_WORD_PROG
+								| F_HAS_H5_FLASH_REGS,
+	  .flash_regs_base       = 0x40022000,
+	  .fsize_addr            = 0x08FFF80C,
+	  .otp_base              = 0x08FFF000,
+	  .otp_size              = 2048,
+	  .wps_group_size		 = 1,
 	},
 	{
 	  .id                    = DEVID_STM32H52_H53XX,
@@ -2640,6 +2658,7 @@ static int stm32l4_probe(struct flash_bank *bank)
 			stm32l4_info->bank1_sectors = num_pages / 2;
 		}
 		break;
+	case DEVID_STM32H50XX:
 	case DEVID_STM32H52_H53XX:
 	case DEVID_STM32H56_H57XX:
 		/* dual bank flash */
@@ -3338,6 +3357,11 @@ COMMAND_HANDLER(stm32l4x_write_obk)
 
 	if (!(stm32l4_info->part_info->flags & F_HAS_H5_FLASH_REGS)) {
 		command_print(CMD, "write_obk is only available for STM32H5 devices");
+		return ERROR_FLASH_OPER_UNSUPPORTED;
+	}
+
+	if (!(stm32l4_info->part_info->flags & F_HAS_TZ)) {
+		command_print(CMD, "write_obk is not available for devices without TrustZone");
 		return ERROR_FLASH_OPER_UNSUPPORTED;
 	}
 
